@@ -302,6 +302,10 @@ body.g3d .orb canvas { opacity: 0; }
 
 <div class="sheet" id="setSheet" hidden>
   <div class="row"><h2>Impostazioni</h2><button class="btn" type="button" id="closeSet">Chiudi</button></div>
+  <p id="diag" style="margin:0;font-family:var(--font-mono);font-size:.72rem;letter-spacing:.04em;color:var(--muted)"></p>
+  <label>Grafica 3D
+    <select id="setFx"><option value="full">Completa (bagliore cinematografico)</option><option value="lite">Leggera (più veloce)</option><option value="off">Spenta (quadrante 2D)</option></select>
+  </label>
   <label>Il tuo nome <input id="setName" placeholder="per esempio Antonio"></label>
   <label>Voce
     <select id="setVoice">
@@ -556,6 +560,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     if (app.state === "speaking") setState(dictActive ? "listening" : "idle");
     // hands-free voices keep the mic open; with a Claude voice we try to reopen it (the browser may ask for a tap)
     if (!dictActive && app.auto && !app.busy && (S.settings.auto || engine() === "claude")) startListening(false);
+    if (app.kbVoice && !app.busy) { try { $("typeInput").focus(); } catch {} }
   };
   const announce = (text) => { $("line").textContent = text; speakLine(text); };
 
@@ -568,7 +573,12 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const startListening = (fromGesture) => {
     if (!app.dict) {
       setState("idle", T("scrivi qui sotto", "type below"));
-      if (fromGesture) { $("line").textContent = T("Qui il microfono non è disponibile. Apri questo link in Chrome o Edge (anche sul telefono Android) oppure nell'app Claude per computer. Intanto scrivimi qui sotto: ti rispondo a voce.", "The microphone isn't available here. Open this link in Chrome or Edge (Android phones too) or the Claude desktop app. Meanwhile type below and I'll answer aloud."); $("typeInput").focus(); }
+      if (fromGesture) {
+        // no Claude dictation here (iPhone, Safari, the mobile apps): use the keyboard's own microphone, and send on a pause
+        app.kbVoice = true; const inp = $("typeInput"); inp.placeholder = T("tocca 🎙 sulla tastiera e parla", "tap 🎙 on the keyboard and speak"); inp.focus();
+        $("line").textContent = T("Tocca il microfono 🎙 della tastiera e parla: quando ti fermi invio io.", "Tap the keyboard's 🎙 and speak: I send when you pause.");
+        setState("listening", T("dettatura tastiera", "keyboard dictation"));
+      }
       return;
     }
     if (dictActive) { setState("listening"); return; }
@@ -1061,7 +1071,10 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   $("closeVoices").onclick = () => { hush(); $("voiceSheet").hidden = true; };
   $("fileInput").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; if (files.length) addFiles(files); };
   document.addEventListener("paste", (e) => { const files = [...(e.clipboardData && e.clipboardData.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
-  $("typeForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("typeInput").value; $("typeInput").value = ""; ask(v); });
+  $("typeForm").addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(app.kbTimer); const v = $("typeInput").value; $("typeInput").value = ""; ask(v); });
+  $("typeInput").addEventListener("input", () => { const v = $("typeInput").value; G3.hear(v); if (!app.kbVoice) return; clearTimeout(app.kbTimer);
+    if (v.trim().length > 2) app.kbTimer = setTimeout(() => { if (!app.kbVoice || app.busy) return; const t = $("typeInput").value; $("typeInput").value = ""; ask(t); }, 1900); });
+  $("typeInput").addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== $("typeInput")) { app.kbVoice = false; $("typeInput").placeholder = T("comando o domanda", "command or question"); if (app.state === "listening" && !dictActive) setState("idle"); } }, 300); });
   const openSheet = (id, open) => { $(id).hidden = !open; };
   $("logBtn").onclick = () => { renderLog(); openSheet("logSheet", true); };
   $("closeLog").onclick = () => openSheet("logSheet", false);
@@ -1071,9 +1084,9 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   $("libChip").onclick = () => openLib();
   $("soundChip").onclick = () => { const order = ["off", "pioggia", "marrone", "bianco"]; setSound(order[(order.indexOf(S.settings.sound || "off") + 1) % order.length]); };
   $("newChat").onclick = () => { history = []; renderLog(); $("line").textContent = T("Nuova sessione. Materia e obiettivo?", "Fresh start. What are we studying?"); };
-  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setLevel").value = S.settings.level || "superiori"; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); openSheet("setSheet", true); };
+  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setFx").value = S.settings.fx || "full"; $("diag").textContent = diagnosis(); $("setLevel").value = S.settings.level || "superiori"; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); openSheet("setSheet", true); };
   $("closeSet").onclick = () => openSheet("setSheet", false);
-  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, level: $("setLevel").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim() });
+  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, fx: $("setFx").value, level: $("setLevel").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim() });
     if (S.settings.voice !== "device" && S.settings.auto) S.settings.auto = false; // a Claude voice can't speak with the microphone open
     lockedVoice = null; };
   // Phone calls, free: CallMeBot rings you on Telegram and reads the message aloud (Italian female Google voice).
@@ -1335,10 +1348,11 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
         await loadScript("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"); T3 = window.THREE;
         const cv3 = document.createElement("canvas"); cv3.id = "gl"; cv3.setAttribute("aria-hidden", "true"); document.body.prepend(cv3);
         renderer = new T3.WebGLRenderer({ canvas: cv3, antialias: true, alpha: true, powerPreference: "high-performance" });
-        renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1)); renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
+        const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || Math.min(innerWidth, innerHeight) < 700;
+        renderer.setPixelRatio(phone ? 1 : Math.min(1.75, window.devicePixelRatio || 1)); renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
         build(); api.ready = true; document.body.classList.add("g3d");
-        // cinematic bloom (optional: the scene works without it)
-        try {
+        // cinematic bloom (optional: the scene works without it; skipped on phones, where it costs too much)
+        if (!phone && S.settings.fx !== "lite") try {
           for (const f of ["shaders/CopyShader.js", "shaders/LuminosityHighPassShader.js", "postprocessing/EffectComposer.js", "postprocessing/RenderPass.js", "postprocessing/ShaderPass.js", "postprocessing/UnrealBloomPass.js"]) await loadScript("https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/" + f);
           renderer.setClearColor(0x060708, 1); scene.background = null;
           const bgGlow = new T3.Sprite(new T3.SpriteMaterial({ map: glow.material.map, color: 0x2a2d31, transparent: true, depthWrite: false })); bgGlow.scale.set(60, 60, 1); bgGlow.position.set(0, 0, -25); scene.add(bgGlow);
@@ -1428,6 +1442,19 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   };
   requestAnimationFrame(draw);
 
+  // ---------------------------------------------------------------- diagnostics: what works on this device, and visible errors
+  app.errors = [];
+  const report = (msg) => { msg = String(msg || "").slice(0, 160); if (!msg || /ResizeObserver|GL Driver|GPU stall/.test(msg)) return; app.errors.push(msg); app.errors = app.errors.slice(-5); $("heard").textContent = T("errore: ", "error: ") + msg; };
+  addEventListener("error", (e) => report(e.message)); addEventListener("unhandledrejection", (e) => report(e.reason && (e.reason.message || e.reason.code || e.reason)));
+  const diagnosis = () => [
+    `Claude: ${app.sample ? T("sì", "yes") : T("no", "no")}`,
+    `${T("microfono Claude", "Claude mic")}: ${app.dict ? T("sì", "yes") : T("no (usa il 🎙 della tastiera)", "no (use the keyboard 🎙)")}`,
+    `${T("voce Claude", "Claude voice")}: ${app.tts ? T("sì", "yes") : "no"}`,
+    `${T("voci dispositivo", "device voices")}: ${voicesFor().length}`,
+    `3D: ${G3.ready ? T("sì", "yes") : "no"}`,
+    ...(app.errors.length ? [T("ultimi errori: ", "last errors: ") + app.errors.join(" | ")] : []),
+  ].join(" · ");
+
   // ---------------------------------------------------------------- telemetry
   const pad = (n) => String(n).padStart(2, "0");
   const tick = () => {
@@ -1465,7 +1492,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   // ---------------------------------------------------------------- boot
   if (synth) synth.getVoices();
   loadState();
-  G3.init();
+  if (S.settings.fx !== "off") G3.init();
   setTimeout(() => { if (S.lastBriefing !== today() && (S.exams.length || S.cards.length || S.mistakes.length || S.log.length)) { S.lastBriefing = today(); save(); showBriefing(); } }, 2200);
   if (window.claude && claude.use) {
     claude.use("sample").then((s) => { app.sample = s; if (!s) { $("line").textContent = T("Apri questa pagina in Claude per parlare con me.", "Open this page in Claude to talk with me."); } });
