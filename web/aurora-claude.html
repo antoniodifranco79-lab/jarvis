@@ -44,7 +44,8 @@ button.chip:hover, button.chip:focus-visible { border-color: var(--red-dim); col
 .strip { display: none; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .strip .t { flex: none; }
 .main { display: grid; grid-template-columns: 220px minmax(0, 1fr) 220px; gap: 18px; min-height: 0; min-width: 0; }
-.panel { align-self: center; display: grid; gap: 12px; min-width: 0; }
+.panel { align-self: stretch; align-content: safe center; display: grid; gap: 10px; min-width: 0; min-height: 0; max-height: 100%; overflow-y: auto; scrollbar-width: none; padding-block: 2px; }
+.panel::-webkit-scrollbar { display: none; }
 .tele { position: relative; padding: 10px 12px 11px; background: var(--panel); border-left: 1px solid var(--line); }
 .tele::before, .tele::after { content: ""; position: absolute; width: 9px; height: 9px; border-color: var(--line-strong); border-style: solid; }
 .tele::before { left: -1px; top: 0; border-width: 1px 0 0 1px; }
@@ -113,7 +114,8 @@ a.btn { text-decoration: none; display: inline-block; }
 .board-body pre { white-space: pre-wrap; font-family: var(--font-mono); font-size: .78rem; color: var(--muted); }
 .sheet { position: fixed; inset: auto 0 0 0; max-height: 86%; overflow-y: auto; background: rgba(8,9,11,.97); border-top: 1px solid var(--line-strong); z-index: 10; padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 14px; box-shadow: 0 -30px 80px rgba(0,0,0,.7); }
 .sheet > * { max-width: 980px; width: 100%; margin-inline: auto; }
-.sheet h2 { margin: 0; font-family: var(--font-mono); font-weight: 500; font-size: .72rem; letter-spacing: .26em; text-transform: uppercase; color: var(--fg); }
+.sheet .row h2 { margin: 0; }
+.sheet h2 { margin: 0 auto; font-family: var(--font-mono); font-weight: 500; font-size: .72rem; letter-spacing: .26em; text-transform: uppercase; color: var(--fg); }
 .sheet p { color: var(--muted); font-size: .92rem; }
 .sheet .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .sheet label { display: grid; gap: 5px; font-family: var(--font-mono); font-size: .62rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
@@ -134,6 +136,28 @@ a.btn { text-decoration: none; display: inline-block; }
 .vcard small { color: var(--muted); font-size: .8rem; }
 .vcard .tag { font-family: var(--font-mono); font-size: .56rem; letter-spacing: .2em; text-transform: uppercase; color: var(--red); }
 .vcard .row { justify-content: flex-start; }
+/* quiz, flip cards, exam countdown, focus mode */
+.qz { display: grid; gap: 18px; }
+.qz .q { display: grid; gap: 8px; }
+.qz .q p { margin: 0; color: var(--fg); font-size: 1.05rem; }
+.qz .q .n { font-family: var(--font-mono); font-size: .6rem; letter-spacing: .2em; color: var(--muted); }
+.qz .opts { display: grid; gap: 6px; }
+.qz .opt { text-align: left; font: 400 .98rem var(--font-body); color: var(--fg-2); background: rgba(238,241,243,.03); border: 1px solid var(--line); padding: 9px 12px; cursor: pointer; border-radius: 0; }
+.qz .opt:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); }
+.qz .opt.ok { border-color: var(--listen); color: var(--fg); box-shadow: inset 2px 0 0 var(--listen); }
+.qz .opt.ko { border-color: var(--bad); box-shadow: inset 2px 0 0 var(--bad); }
+.qz .why { font-size: .9rem; color: var(--muted); border-left: 1px solid var(--line-strong); padding-left: 10px; }
+.qz .score { font-family: var(--font-mono); font-size: .7rem; letter-spacing: .2em; text-transform: uppercase; color: var(--red); }
+.fc { display: grid; gap: 14px; justify-items: center; }
+.fc .card { font: inherit; color: inherit; width: min(100%, 560px); min-height: 220px; perspective: 1200px; cursor: pointer; background: none; border: 0; padding: 0; }
+.fc .inner { position: relative; width: 100%; min-height: 220px; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+.fc .card.flip .inner { transform: rotateY(180deg); }
+.fc .face { position: absolute; inset: 0; display: grid; place-items: center; padding: 22px; backface-visibility: hidden; border: 1px solid var(--line-strong); background: rgba(10,12,14,.85); color: var(--fg); font-size: 1.2rem; font-weight: 300; text-align: center; overflow-wrap: anywhere; }
+.fc .face.back { transform: rotateY(180deg); border-color: var(--red-dim); }
+.fc .meta { font-family: var(--font-mono); font-size: .6rem; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.fc .grades { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+body.focusing .panel { opacity: .35; transition: opacity .6s; }
+body.focusing .panel:hover { opacity: 1; }
 #gl { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
 body.g3d .orb canvas { opacity: 0; }
 .board.g3 { background: transparent; border-color: rgba(238,241,243,.08); }
@@ -168,6 +192,7 @@ body.g3d .orb canvas { opacity: 0; }
   <header>
     <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small></div>
     <div class="chips">
+      <button class="chip" type="button" id="soundChip" title="Suoni per la concentrazione">suono · off</button>
       <button class="chip" type="button" id="voiceChip" title="Laboratorio voci: ascoltale e scegli">voce</button>
       <span class="chip hide-sm" id="clockChip">--:--</span>
     </div>
@@ -177,6 +202,7 @@ body.g3d .orb canvas { opacity: 0; }
     <span class="chip t" id="sFocus">focus --:--</span>
     <span class="chip t" id="dueChip">0 da ripassare</span>
     <span class="chip t" id="streakChip">0 giorni</span>
+    <span class="chip t" id="sExam">nessun esame</span>
     <span class="chip t" id="sMats">0 materiali</span>
   </div>
 
@@ -208,10 +234,12 @@ body.g3d .orb canvas { opacity: 0; }
     </section>
 
     <aside class="panel" aria-label="Studio">
-      <div class="tele"><div class="t-label" data-code="06">radar focus</div><canvas id="radar" width="240" height="240" aria-hidden="true"></canvas></div>
+      <div class="tele"><div class="t-label" data-code="06">radar focus</div><canvas id="radar" width="240" height="240" aria-hidden="true" style="max-width:150px;margin:4px auto 0"></canvas></div>
       <div class="tele"><div class="t-label" data-code="07">sessione focus</div><div class="t-value" id="pFocus">--:--</div><div class="t-value small" id="pFocusSub">nessun timer</div><div class="bar"><i id="pFocusBar"></i></div></div>
       <div class="tele"><div class="t-label" data-code="08">flashcard</div><div class="t-value" id="pDue">0</div><div class="t-value small" id="pCards">da ripassare</div></div>
       <div class="tele"><div class="t-label" data-code="09">serie di studio</div><div class="t-value" id="pStreak">0</div><div class="t-value small">giorni consecutivi</div></div>
+      <div class="tele"><div class="t-label" data-code="11">prossimo esame</div><div class="t-value" id="pExam">—</div><div class="t-value small" id="pExamSub">nessun esame in agenda</div></div>
+      <div class="tele"><div class="t-label" data-code="12">punti deboli</div><div class="t-value small" id="pWeak">nessuno registrato</div></div>
       <div class="tele"><div class="t-label" data-code="10">archivio</div><div class="t-value small" id="pArchive">0 materiali · 0 schemi</div></div>
     </aside>
   </div>
@@ -227,7 +255,7 @@ body.g3d .orb canvas { opacity: 0; }
       <input type="file" id="fileInput" accept="image/*,.pdf,.txt,.md,.csv" multiple hidden>
       <button class="icon" type="button" id="setBtn" title="Impostazioni" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     </form>
-    <div class="hint" id="hint">tocca il quadrante per parlare · tocca di nuovo per interrompere · ◎ visione</div>
+    <div class="hint" id="hint">tocca il quadrante per parlare · tocca di nuovo per interrompere · ◎ visione · ☰ esami, flashcard, diario</div>
   </footer>
 </div>
 
@@ -236,6 +264,13 @@ body.g3d .orb canvas { opacity: 0; }
   <div class="log" id="log"></div>
   <h2>Flashcard</h2>
   <div id="decks"></div>
+  <div class="row"><button class="btn" type="button" id="reviewBtn">Ripassa le flashcard</button><button class="btn" type="button" id="ankiBtn">Esporta per Anki</button><button class="btn" type="button" id="journalBtn">Esporta il diario</button></div>
+  <h2>Esami</h2>
+  <div id="exams"></div>
+  <h2>Punti deboli</h2>
+  <div id="weak"></div>
+  <h2>Diario di studio</h2>
+  <div id="journal"></div>
   <h2>I tuoi materiali</h2>
   <div class="mats" id="mats"></div>
 </div>
@@ -279,7 +314,7 @@ body.g3d .orb canvas { opacity: 0; }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], settings: { voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max" } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max" } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -287,9 +322,10 @@ body.g3d .orb canvas { opacity: 0; }
   const save = () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      S.log = S.log.slice(-400); S.facts = S.facts.slice(-60); S.board = S.board.slice(-40); S.materials = S.materials.slice(-30).map((m) => ({ ...m, text: String(m.text || "").slice(0, 25000) }));
-      local.set(S);
-      if (docRef) docRef.set({ json: JSON.stringify(S) }).catch(() => {});
+      S.log = S.log.slice(-400); S.facts = S.facts.slice(-60); S.board = S.board.slice(-40); S.mistakes = S.mistakes.slice(-300); S.journal = S.journal.slice(-120); S.materials = S.materials.slice(-30).map((m) => ({ ...m, text: String(m.text || "").slice(0, 25000) }));
+      const keep = { ...S, board: S.board.filter((b) => !b.ephemeral) }; // the flip-card review is never stored
+      local.set(keep);
+      if (docRef) docRef.set({ json: JSON.stringify(keep) }).catch(() => {});
     }, 600);
     render();
   };
@@ -366,6 +402,7 @@ body.g3d .orb canvas { opacity: 0; }
         minutes = Math.max(5, Math.min(120, Number(minutes) || 25)); break_minutes = Math.max(0, Math.min(60, Number(break_minutes) || 0));
         timers.forEach(clearTimeout); timers.length = 0;
         app.focus = { subject: String(subject), start: Date.now(), end: Date.now() + minutes * 60000, breakEnd: Date.now() + (minutes + break_minutes) * 60000 };
+        holdScreen(true);
         S.log.push({ day: today(), kind: "focus", subject: String(subject).toLowerCase(), min: minutes }); save();
         timers.push(setTimeout(() => announce(T(`Blocco completato: ${minutes} minuti di ${subject}.${break_minutes ? ` Pausa di ${break_minutes} minuti.` : ""}`, `Block complete: ${minutes} minutes of ${subject}.${break_minutes ? ` Take a ${break_minutes}-minute break.` : ""}`)), minutes * 60000));
         if (break_minutes) timers.push(setTimeout(() => announce(T(`Pausa terminata. Riprendiamo ${subject}.`, `Break's over. Back to ${subject}?`)), (minutes + break_minutes) * 60000));
@@ -387,6 +424,29 @@ body.g3d .orb canvas { opacity: 0; }
       execute: () => S.materials.map(({ id, name, chars }) => ({ id, name, chars })) },
     { name: "read_material", description: "Read an uploaded study material, to explain, summarise, draw diagrams or quiz the student on it. Base what you teach on it.", inputSchema: { type: "object", properties: { id: { type: "integer" }, offset: { type: "integer" } }, required: ["id"] },
       execute: ({ id, offset = 0 }) => { const m = S.materials.find((x) => x.id === Number(id)); if (!m) throw new Error("no such material"); const o = Math.max(0, Number(offset) || 0); return { name: m.name, text: m.text.slice(o, o + 12000), more: m.text.length > o + 12000 ? o + 12000 : null }; } },
+    { name: "set_study_mode", description: "Switch study mode when the student asks or it clearly fits: standard; interrogazione (oral exam simulation: you are a demanding examiner, follow-up questions, final grade); feynman (the student explains the topic to you, you probe gaps and score clarity 1-10); lingua (foreign-language practice: converse in the target language at their level, correct mistakes briefly after each turn); lampo (rapid-fire review: short questions, instant feedback, high pace).", inputSchema: { type: "object", properties: { mode: { type: "string", enum: ["standard", "interrogazione", "feynman", "lingua", "lampo"] }, language: { type: "string", description: "for lingua: the target language" } }, required: ["mode"] },
+      execute: ({ mode, language }) => { S.settings.mode = mode; S.settings.modeLang = language || ""; save(); return `mode set to ${mode}${language ? " (" + language + ")" : ""}`; } },
+    { name: "add_exam", description: "Register an exam or test (subject, date, topics) so the plan, countdown and reminders follow it. Call it whenever the student mentions one.", inputSchema: { type: "object", properties: { subject: { type: "string" }, date: { type: "string", description: "YYYY-MM-DD" }, topics: { type: "array", items: { type: "string" } } }, required: ["subject", "date"] },
+      execute: ({ subject, date, topics }) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error("date must be YYYY-MM-DD"); const id = (S.exams.reduce((m, e) => Math.max(m, e.id), 0) || 0) + 1; S.exams.push({ id, subject: String(subject), date: String(date), topics: (topics || []).map(String) }); S.exams.sort((a, b) => a.date.localeCompare(b.date)); save(); return `exam #${id} saved: ${subject} on ${date}, ${daysTo(date)} days left`; } },
+    { name: "remove_exam", description: "Delete an exam (passed, cancelled or wrong).", inputSchema: { type: "object", properties: { id: { type: "integer" } }, required: ["id"] },
+      execute: ({ id }) => { const n = S.exams.length; S.exams = S.exams.filter((e) => e.id !== Number(id)); save(); if (S.exams.length === n) throw new Error("no such exam"); return "removed"; } },
+    { name: "show_study_plan", description: "Show a day-by-day study plan up to an exam on the board (topics spread over the days, review days, a mock test near the end). Build it backwards from the exam date, realistic for the student's time.", inputSchema: { type: "object", properties: { title: { type: "string" }, days: { type: "array", items: { type: "object", properties: { date: { type: "string" }, focus: { type: "string" }, tasks: { type: "string" } }, required: ["date", "focus", "tasks"] } } }, required: ["title", "days"] },
+      execute: async ({ title, days }) => { await pushBoard({ type: "table", title: String(title), columns: [T("Giorno", "Day"), T("Argomento", "Focus"), T("Attività", "Tasks")], rows: (days || []).map((d) => [fmtDay(d.date), String(d.focus), String(d.tasks)]) }); return "plan shown on the board"; } },
+    { name: "show_quiz", description: "Show an interactive multiple-choice quiz on the board (3-10 questions, 4 options each, one correct, with a short explanation). The student taps answers; the score is saved automatically and reported back to you on their next message. Use it for quick checks, exam drills and after explaining a topic.", inputSchema: { type: "object", properties: { title: { type: "string" }, subject: { type: "string" }, questions: { type: "array", items: { type: "object", properties: { q: { type: "string" }, options: { type: "array", items: { type: "string" } }, answer: { type: "integer", description: "index of the correct option, from 0" }, why: { type: "string" } }, required: ["q", "options", "answer"] } } }, required: ["title", "questions"] },
+      execute: async ({ title, subject, questions }) => { await pushBoard({ type: "quiz", title: String(title), subject: String(subject || title).toLowerCase(), questions: (questions || []).map((x) => ({ q: String(x.q), options: (x.options || []).map(String), answer: Number(x.answer) || 0, why: String(x.why || "") })), picks: {} }); return "quiz shown; wait for the student to answer on the board"; } },
+    { name: "start_flashcard_review", description: "Open the visual flashcard review on the board (cards flip with a tap, the student grades themselves). Use it when they want to review silently or on their own.", inputSchema: { type: "object", properties: { deck: { type: "string" } } },
+      execute: ({ deck }) => { openReview(deck ? String(deck).toLowerCase() : ""); return "review opened"; } },
+    { name: "log_mistake", description: "Record a mistake or a weak spot the moment you notice one (wrong answer, confusion, missing step). These are revisited later.", inputSchema: { type: "object", properties: { subject: { type: "string" }, topic: { type: "string" }, note: { type: "string", description: "what exactly went wrong, in a few words" } }, required: ["subject", "topic"] },
+      execute: ({ subject, topic, note }) => { S.mistakes.push({ subject: String(subject).toLowerCase(), topic: String(topic), note: String(note || ""), day: today() }); save(); return "logged"; } },
+    { name: "weak_spots", description: "The student's recurring weak spots (topics with the most mistakes, most recent first). Use it to choose what to review and to start sessions on what matters.", inputSchema: { type: "object", properties: {} },
+      execute: () => weakList().slice(0, 10) },
+    { name: "focus_sound", description: "Play or stop a focus sound: pioggia (rain), marrone (brown noise), bianco (white noise), off.", inputSchema: { type: "object", properties: { sound: { type: "string", enum: ["pioggia", "marrone", "bianco", "off"] } }, required: ["sound"] },
+      execute: ({ sound }) => { setSound(sound); return sound === "off" ? "stopped" : "playing " + sound; } },
+    { name: "read_aloud", description: "Read an uploaded material aloud, a passage at a time (about 1200 characters), for listening study. Returns the offset of the next passage.", inputSchema: { type: "object", properties: { id: { type: "integer" }, offset: { type: "integer" } }, required: ["id"] },
+      execute: ({ id, offset = 0 }) => { const m = S.materials.find((x) => x.id === Number(id)); if (!m) throw new Error("no such material"); let o = Math.max(0, Number(offset) || 0); let part = m.text.slice(o, o + 1300); const cut = part.lastIndexOf(". "); if (cut > 600 && o + 1300 < m.text.length) part = part.slice(0, cut + 1); part.split(/(?<=[.!?])\s+/).forEach((x) => speakLine(x)); return { read_chars: part.length, next_offset: o + part.length < m.text.length ? o + part.length : null, note: "The passage is being read aloud now. Reply with at most one short sentence." }; } },
+    { name: "save_session_summary", description: "At the end of a study session (or when asked), save a short journal entry: what was covered, what went well, what to fix, and the next step. Also shows it on the board.", inputSchema: { type: "object", properties: { subject: { type: "string" }, covered: { type: "array", items: { type: "string" } }, to_fix: { type: "array", items: { type: "string" } }, next_step: { type: "string" } }, required: ["subject", "covered"] },
+      execute: async ({ subject, covered, to_fix, next_step }) => { const e = { day: today(), subject: String(subject), covered: (covered || []).map(String), toFix: (to_fix || []).map(String), next: String(next_step || "") }; S.journal.push(e); save();
+        await pushBoard({ type: "notes", title: T("Diario · ", "Journal · ") + e.subject, sections: [{ heading: T("Fatto oggi", "Covered"), points: e.covered }, ...(e.toFix.length ? [{ heading: T("Da sistemare", "To fix"), points: e.toFix }] : []), ...(e.next ? [{ heading: T("Prossimo passo", "Next step"), points: [e.next] }] : [])] }); return "saved"; } },
     { name: "study_stats", description: "The student's progress over the last 7 days: minutes per subject, quiz accuracy, streak, flashcards.", inputSchema: { type: "object", properties: {} },
       execute: () => { const since = today(new Date(Date.now() - 7 * 86400000)); const by = {}; S.log.filter((l) => l.day >= since).forEach((l) => { const b = by[l.subject] ||= { minutes: 0, ok: 0, n: 0 }; b.minutes += l.min || 0; b.ok += l.ok || 0; b.n += l.n || 0; });
         return { subjects: Object.entries(by).map(([s, b]) => ({ subject: s, minutes: Math.round(b.minutes), quiz_accuracy: b.n ? Math.round((100 * b.ok) / b.n) + "%" : null })), streak_days: streak(), flashcards: S.cards.length, due_now: due().length }; } },
@@ -396,6 +456,10 @@ body.g3d .orb canvas { opacity: 0; }
 Register: you talk to a capable young adult, never to a child. Calm, precise, quietly confident, with a dry, understated wit and warmth that shows in attention rather than praise. No baby talk, no "bravo!", no exclamation-mark cheerleading, no "promesso", no diminutives. Acknowledge good work briefly and factually ("Corretto. Passiamo al prossimo."). Never vulgar. ${S.name ? `Use "${S.name}" sparingly.` : "If you don't know their name, ask once and save it with set_student_name."}
 Level: ${{ medie: "middle school (scuola media): clear and concrete, but still not childish", superiori: "upper secondary school (liceo / istituto superiore): rigorous, with correct terminology and exam-style precision", universita: "university: rigorous, technical, demanding, with proper terminology, derivations and references to the standard literature" }[S.settings.level || "superiori"]}. Use the subject's real terminology and define it the first time. Prefer mechanisms, causes and connections over trivia.
 Method: establish subject, programme and exam date. Explain the core idea precisely, then the reasoning behind it, then one example; then test understanding with a question that requires reasoning, not recall. Quizzes: ONE question at a time, exam style (open questions, problems, "explain why"), wait, evaluate rigorously (what is right, what is missing, what is wrong), give the model answer concisely, keep score and save it with record_quiz. Oral exam simulation (interrogazione) when asked: play a fair but demanding examiner, follow up on weak points, give a grade out of 10 (or 30 at university) with justification. Make flashcards (add_flashcard) of definitions, formulas, dates and key distinctions without being asked, mentioning it in a few words. Reviews: due_flashcards and grade_flashcard. Plan backwards from the exam date. Never invent facts, dates, formulas or quotations; if unsure, say so.
+Study mode now: ${S.settings.mode || "standard"}${S.settings.modeLang ? " (" + S.settings.modeLang + ")" : ""}. ${{ interrogazione: "You are running an oral exam: ask one demanding question at a time, follow up on weak answers, never give the answer before they try, and close with a grade and its reasons.", feynman: "Feynman mode: the student explains, you listen, then probe the gaps with pointed questions and score clarity from 1 to 10 with the specific missing pieces.", lingua: "Language practice: converse in the target language at their level; after each of their turns, correct the most important mistake in one short line, then continue the conversation.", lampo: "Rapid review: very short questions, immediate one-line feedback, keep the pace high, mix topics.", standard: "" }[S.settings.mode || "standard"]}
+Exams: ${S.exams.length ? S.exams.map((e) => `#${e.id} ${e.subject} on ${e.date} (${daysTo(e.date)} days)${e.topics.length ? ", topics: " + e.topics.join(", ") : ""}`).join("; ") : "none registered"}. Register exams with add_exam as soon as they are mentioned; plan with show_study_plan.
+Weak spots: ${weakList().slice(0, 5).map((w) => `${w.subject}/${w.topic} x${w.count}`).join("; ") || "none yet"}. Log mistakes with log_mistake when they happen; open sessions by revisiting the top weak spot when relevant.
+Other tools: show_quiz for interactive multiple-choice checks on the board (results come back to you as a note in their next message); start_flashcard_review for silent self-review; read_aloud to read their materials; focus_sound for rain/brown/white noise; save_session_summary at the end of a session; set_study_mode to change mode.
 Board: use it generously. show_diagram for concept maps, process flows, causal chains and timelines; flowcharts (flowchart LR/TD with A["label"] --> B["label"]) are shown to the student as interactive 3D concept maps, so prefer them for concept maps; show_notes for structured summaries (definitions, theorems, key passages, formulas written in words or plain notation); show_table for comparisons. After drawing, say one sentence about it, don't read it out.
 Vision: the student may send photos of pages, exercises, graphs or handwritten work. Read carefully, state in one line what you see, then work: for exercises, ask them to attempt first and guide step by step; for their work, correct it rigorously.
 Speech: your words are read aloud. Plain prose only: no markdown, lists, emoji or symbols. Usually one to three sentences, then hand the turn back. Say formulas in words. Reply in ${it() ? "Italian (use tu, natural adult register)" : "English"} unless they clearly speak another language.
@@ -503,6 +567,71 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     });
   };
 
+  // ---------------------------------------------------------------- exams, weak spots
+  const daysTo = (d) => Math.ceil((new Date(d + "T09:00:00") - new Date(today() + "T09:00:00")) / 86400000);
+  const fmtDay = (d) => { const x = new Date(String(d) + "T12:00:00"); return isNaN(x) ? String(d) : x.toLocaleDateString(it() ? "it-IT" : "en-GB", { weekday: "short", day: "numeric", month: "short" }); };
+  const nextExam = () => S.exams.filter((e) => daysTo(e.date) >= 0)[0] || null;
+  const weakList = () => { const m = new Map(); S.mistakes.forEach((x) => { const k = x.subject + " · " + x.topic; const v = m.get(k) || { topic: x.topic, subject: x.subject, count: 0, last: "", notes: [] }; v.count++; v.last = x.day > v.last ? x.day : v.last; if (x.note) v.notes.push(x.note); m.set(k, v); }); return [...m.values()].sort((a, b) => b.count - a.count || b.last.localeCompare(a.last)).map((v) => ({ ...v, notes: v.notes.slice(-3) })); };
+
+  // ---------------------------------------------------------------- focus sounds (generated, no files) and screen wake lock
+  let sndCtx = null, sndNodes = null;
+  const setSound = (kind) => {
+    S.settings.sound = kind; save();
+    if (sndNodes) { try { sndNodes.forEach((n) => { n.stop?.(); n.disconnect(); }); } catch {} sndNodes = null; }
+    $("soundChip").textContent = T("suono · ", "sound · ") + ({ pioggia: T("pioggia", "rain"), marrone: T("marrone", "brown"), bianco: T("bianco", "white"), off: "off" }[kind] || "off");
+    if (kind === "off") return;
+    try {
+      sndCtx ||= new (window.AudioContext || window.webkitAudioContext)(); if (sndCtx.state === "suspended") sndCtx.resume();
+      const len = sndCtx.sampleRate * 4, buf = sndCtx.createBuffer(2, len, sndCtx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; if (kind === "bianco") d[i] = w * 0.18; else { last = (last + 0.02 * w) / 1.02; d[i] = last * (kind === "marrone" ? 3.2 : 2.4); } } }
+      const src = sndCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const filt = sndCtx.createBiquadFilter(); filt.type = kind === "pioggia" ? "highpass" : "lowpass"; filt.frequency.value = kind === "pioggia" ? 900 : kind === "marrone" ? 500 : 9000;
+      const gain = sndCtx.createGain(); gain.gain.value = kind === "pioggia" ? 0.55 : 0.4;
+      const nodes = [src, filt, gain];
+      if (kind === "pioggia") { const lfo = sndCtx.createOscillator(), lg = sndCtx.createGain(); lfo.frequency.value = 0.15; lg.gain.value = 0.15; lfo.connect(lg).connect(gain.gain); lfo.start(); nodes.push(lfo, lg); }
+      src.connect(filt).connect(gain).connect(sndCtx.destination); src.start(); sndNodes = nodes;
+    } catch { $("soundChip").textContent = T("suono · non disponibile", "sound · unavailable"); }
+  };
+  let wake = null;
+  const holdScreen = async (on) => { try { if (on && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } else if (!on && wake) { await wake.release(); wake = null; } } catch {} };
+
+  // ---------------------------------------------------------------- flip-card review on the board
+  const openReview = (deck) => { const cards = due(deck).slice(0, 30); if (!cards.length) { $("line").textContent = T("Nessuna flashcard da ripassare adesso.", "No flashcards due right now."); return; } app.review = { ids: cards.map((c) => c.id), i: 0, ok: 0 }; S.board.push({ type: "review", title: T("Ripasso flashcard", "Flashcard review"), at: Date.now(), ephemeral: true }); showBoard(S.board.length - 1); };
+  const renderReview = (body) => {
+    const r = app.review; if (!r) { body.appendChild(el("p", "turn sys", T("Ripasso concluso.", "Review finished."))); return; }
+    const box = el("div", "fc");
+    if (r.i >= r.ids.length) { box.append(el("p", "score", T(`ripasso completato · ${r.ok}/${r.ids.length} ricordate`, `review complete · ${r.ok}/${r.ids.length} recalled`))); body.appendChild(box); app.review = null; save(); return; }
+    const c = S.cards.find((x) => x.id === r.ids[r.i]); if (!c) { r.i++; renderReview(body); return; }
+    box.appendChild(el("div", "meta", `${c.deck} · ${r.i + 1}/${r.ids.length} · ${T("tocca per girare", "tap to flip")}`));
+    const card = el("button", "card"); card.type = "button"; const inner = el("div", "inner"); inner.append(el("div", "face", c.front), el("div", "face back", c.back)); card.appendChild(inner); card.onclick = () => card.classList.toggle("flip"); box.appendChild(card);
+    const grades = el("div", "grades"); [[1, T("Non la sapevo", "Forgot")], [3, T("Difficile", "Hard")], [4, T("Giusta", "Good")], [5, T("Facile", "Easy")]].forEach(([g, label]) => { const b = el("button", "btn" + (g >= 4 ? " primary" : ""), label); b.type = "button"; b.onclick = () => { schedule(c, g); if (g >= 3) r.ok++; S.log.push({ day: today(), kind: "review", subject: c.deck, min: 0.5, ok: g >= 3 ? 1 : 0, n: 1 }); if (g < 3) S.mistakes.push({ subject: c.deck, topic: c.front.slice(0, 60), note: T("flashcard dimenticata", "forgotten card"), day: today() }); r.i++; save(); $("bBody").textContent = ""; renderReview($("bBody")); }; grades.appendChild(b); });
+    box.appendChild(grades); body.appendChild(box);
+  };
+
+  // ---------------------------------------------------------------- interactive quiz on the board
+  const renderQuiz = (item, body) => {
+    const wrap = el("div", "qz"); const picks = item.picks || (item.picks = {});
+    const done = () => Object.keys(picks).length === item.questions.length;
+    const score = () => item.questions.reduce((a, q, i) => a + (picks[i] === q.answer ? 1 : 0), 0);
+    const sc = el("div", "score"); const upd = () => { sc.textContent = done() ? T(`risultato · ${score()}/${item.questions.length}`, `score · ${score()}/${item.questions.length}`) : T(`risposte · ${Object.keys(picks).length}/${item.questions.length}`, `answered · ${Object.keys(picks).length}/${item.questions.length}`); };
+    item.questions.forEach((q, i) => {
+      const box = el("div", "q"); box.append(el("div", "n", `${T("domanda", "question")} ${i + 1}`), el("p", "", q.q)); const opts = el("div", "opts");
+      q.options.forEach((o, j) => { const b = el("button", "opt", `${"ABCD"[j] || j + 1}. ${o}`); b.type = "button"; const answered = picks[i] != null;
+        if (answered) { b.disabled = true; if (j === q.answer) b.classList.add("ok"); else if (j === picks[i]) b.classList.add("ko"); }
+        b.onclick = () => { if (picks[i] != null) return; picks[i] = j; const right = j === q.answer; if (!right) S.mistakes.push({ subject: item.subject, topic: q.q.slice(0, 80), note: T("quiz: risposta errata", "quiz: wrong answer"), day: today() });
+          if (done()) { S.log.push({ day: today(), kind: "quiz", subject: item.subject, min: item.questions.length, ok: score(), n: item.questions.length }); app.quizNote = `[Board quiz "${item.title}" finished: ${score()}/${item.questions.length}. Wrong: ${item.questions.map((x, k) => (picks[k] !== x.answer ? "Q" + (k + 1) : null)).filter(Boolean).join(", ") || "none"}.]`; }
+          save(); $("bBody").textContent = ""; renderQuiz(item, $("bBody")); };
+        opts.appendChild(b); });
+      box.appendChild(opts); if (picks[i] != null && q.why) box.appendChild(el("div", "why", q.why)); wrap.appendChild(box);
+    });
+    upd(); wrap.prepend(sc); body.appendChild(wrap);
+  };
+
+  // ---------------------------------------------------------------- exports (Anki and the journal)
+  const exportFile = async (filename, text, type) => { const dl = await claude.use("downloads"); if (!dl) { $("line").textContent = T("Qui non posso salvare file.", "I can't save files here."); return; } try { await dl.save({ filename, data: new Blob([text], { type }) }); } catch {} };
+  const ankiCsv = () => S.cards.map((c) => [c.front, c.back, c.deck].map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(";")).join("\n");
+  const journalMd = () => "# " + T("Diario di studio", "Study journal") + "\n\n" + S.journal.map((e) => `## ${e.day} · ${e.subject}\n` + e.covered.map((x) => "- " + x).join("\n") + (e.toFix.length ? "\n\n" + T("Da sistemare:", "To fix:") + "\n" + e.toFix.map((x) => "- " + x).join("\n") : "") + (e.next ? "\n\n" + T("Prossimo passo: ", "Next: ") + e.next : "")).join("\n\n") + "\n";
+
   // ---------------------------------------------------------------- the board: diagrams, notes, tables
   let mermaidReady = null, boardIdx = -1, renderSeq = 0;
   const loadScript = (src) => new Promise((ok, ko) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = () => ko(new Error("load failed: " + src)); document.head.appendChild(el); });
@@ -529,6 +658,8 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       catch (e) { body.appendChild(el("p", "err", T("Questo schema non si riesce a disegnare.", "This diagram can't be drawn."))); body.appendChild(el("pre", "", item.code)); }
     } else if (item.type === "notes") {
       (item.sections || []).forEach((sec) => { body.appendChild(el("h3", "", sec.heading || "")); const ul = el("ul"); (sec.points || []).forEach((pt) => ul.appendChild(el("li", "", pt))); body.appendChild(ul); });
+    } else if (item.type === "quiz") { renderQuiz(item, body);
+    } else if (item.type === "review") { renderReview(body);
     } else if (item.type === "table") {
       const wrap = el("div", "tbl"), tb = el("table"), tr = el("tr");
       (item.columns || []).forEach((c) => tr.appendChild(el("th", "", c))); const thead = el("thead"); thead.appendChild(tr); tb.appendChild(thead);
@@ -591,7 +722,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Pausa. Tocca il quadrante quando vuoi riprendere.", "All right, I'll pause. Tap me whenever you like.")); return; }
     if (!app.sample) { $("line").textContent = T("Per risponderti mi serve il permesso di usare Claude da questa pagina. Ricarica e consenti quando te lo chiede.", "I need permission to use Claude from this page. Reload and allow it when asked."); return; }
     app.busy = true; app.auto = true; hush(); $("heard").textContent = text; setState("thinking"); G3.hear(text); G3.endHear();
-    history.push({ role: "user", content: text }); history = history.slice(-24);
+    history.push({ role: "user", content: (app.quizNote ? app.quizNote + "\n" : "") + text }); app.quizNote = ""; history = history.slice(-24);
     S.log.push({ day: today(), kind: "chat", subject: "", min: 1 }); save();
     const messages = [{ role: "user", content: persona() + "\n\n---\nThe conversation starts now." }, { role: "assistant", content: T("Ci sono.", "I'm here.") }, ...history];
     let spokenUpTo = 0, full = "";
@@ -679,6 +810,10 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const openSheet = (id, open) => { $(id).hidden = !open; };
   $("logBtn").onclick = () => { renderLog(); openSheet("logSheet", true); };
   $("closeLog").onclick = () => openSheet("logSheet", false);
+  $("reviewBtn").onclick = () => { openSheet("logSheet", false); openReview(""); };
+  $("ankiBtn").onclick = () => S.cards.length ? exportFile("aurora-flashcard-anki.csv", ankiCsv(), "text/csv") : ($("line").textContent = T("Nessuna flashcard da esportare.", "No flashcards to export."));
+  $("journalBtn").onclick = () => S.journal.length ? exportFile("aurora-diario.md", journalMd(), "text/markdown") : ($("line").textContent = T("Il diario è ancora vuoto.", "The journal is empty."));
+  $("soundChip").onclick = () => { const order = ["off", "pioggia", "marrone", "bianco"]; setSound(order[(order.indexOf(S.settings.sound || "off") + 1) % order.length]); };
   $("newChat").onclick = () => { history = []; renderLog(); $("line").textContent = T("Nuova sessione. Materia e obiettivo?", "Fresh start. What are we studying?"); };
   $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setLevel").value = S.settings.level || "superiori"; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); openSheet("setSheet", true); };
   $("closeSet").onclick = () => openSheet("setSheet", false);
@@ -701,10 +836,19 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const renderLog = () => {
     const log = $("log"); log.textContent = "";
     if (!history.length) { const d = document.createElement("div"); d.className = "turn sys"; d.textContent = T("ancora nessun messaggio in questa conversazione", "no messages in this conversation yet"); log.appendChild(d); }
-    history.forEach((m) => { const d = document.createElement("div"); d.className = "turn " + (m.role === "user" ? "user" : "ai"); d.textContent = m.content; log.appendChild(d); });
+    history.forEach((m) => { const d = document.createElement("div"); d.className = "turn " + (m.role === "user" ? "user" : "ai"); d.textContent = String(m.content).replace(/^\[Board quiz[^\]]*\]\n/, ""); log.appendChild(d); });
     const decks = {}; S.cards.forEach((c) => { const d = decks[c.deck] ||= { n: 0, due: 0 }; d.n++; if (c.due <= Date.now()) d.due++; });
     const box = $("decks"); box.textContent = "";
     if (!S.cards.length) { const d = document.createElement("div"); d.className = "turn sys"; d.textContent = T("Nessuna flashcard: Aurora le crea mentre studiate, oppure chiedile \"fammi una flashcard su…\"", "No flashcards yet: Aurora makes them as you study, or ask \"make a flashcard about…\""); box.appendChild(d); }
+    const exBox = $("exams"); exBox.textContent = "";
+    if (!S.exams.length) exBox.appendChild(el("div", "turn sys", T("Nessun esame: dì ad Aurora quando hai la prossima verifica.", "No exams: tell Aurora when your next test is.")));
+    S.exams.forEach((e) => { const r = el("div", "deck"); r.append(el("span", "", `${e.subject}${e.topics.length ? " · " + e.topics.slice(0, 3).join(", ") : ""}`), el("span", "", `${fmtDay(e.date)} · ${daysTo(e.date) >= 0 ? daysTo(e.date) + T(" giorni", " days") : T("passato", "past")}`)); exBox.appendChild(r); });
+    const wkBox = $("weak"); wkBox.textContent = ""; const wk = weakList();
+    if (!wk.length) wkBox.appendChild(el("div", "turn sys", T("Nessun punto debole registrato: Aurora li annota quando sbagli.", "No weak spots yet: Aurora logs them when you slip.")));
+    wk.slice(0, 12).forEach((w) => { const r = el("div", "deck"); r.append(el("span", "", `${w.subject} · ${w.topic}`), el("span", "", `×${w.count}`)); wkBox.appendChild(r); });
+    const jBox = $("journal"); jBox.textContent = "";
+    if (!S.journal.length) jBox.appendChild(el("div", "turn sys", T("Il diario si riempie a fine sessione: chiedi \"salva il riassunto di oggi\".", "The journal fills at the end of a session.")));
+    S.journal.slice(-8).reverse().forEach((e) => { const d = el("div", "turn ai", `${fmtDay(e.day)} · ${e.subject}\n${e.covered.map((x) => "· " + x).join("\n")}${e.next ? "\n→ " + e.next : ""}`); jBox.appendChild(d); });
     const mats = $("mats"); mats.textContent = "";
     if (!S.materials.length) mats.appendChild(el("div", "turn sys", T("Nessun materiale: tocca la graffetta per caricare foto, PDF o testi.", "No materials: tap the paperclip to upload photos, PDFs or texts.")));
     S.materials.forEach((m) => { const r = el("div", "deck"); r.append(el("span", "", m.name), el("span", "", `${Math.round(m.chars / 1000)}k ${T("caratteri", "chars")}`)); mats.appendChild(r); });
@@ -1006,6 +1150,13 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     const mins = S.log.filter((l) => l.day === today() && l.kind !== "chat").reduce((a, l) => a + (l.min || 0), 0);
     app.hud = [["FOCUS", Math.round(pct)], ["MEMORIA", total ? Math.round((100 * (total - due().length)) / total) : 0], ["QUIZ", n ? Math.round((100 * ok) / n) : 0], ["OBIETTIVO", Math.min(100, Math.round((mins / 60) * 100))]];
     app.mode = f && Date.now() < f.end ? "focus" : f ? T("pausa", "break") : app.lastTool === "grade_flashcard" || app.lastTool === "record_quiz" ? "quiz" : !$("board").hidden ? T("lavagna", "board") : "standard";
+    const ex = nextExam(); const dx = ex ? daysTo(ex.date) : null;
+    $("pExam").textContent = ex ? (dx === 0 ? T("oggi", "today") : `${dx} ${T(dx === 1 ? "giorno" : "giorni", dx === 1 ? "day" : "days")}`) : "—"; $("pExam").classList.toggle("warn", !!ex && dx <= 3);
+    $("pExamSub").textContent = ex ? `${ex.subject} · ${fmtDay(ex.date)}` : T("nessun esame in agenda", "no exam scheduled");
+    $("sExam").textContent = ex ? `${ex.subject.slice(0, 14)} · ${dx}${T("g", "d")}` : T("nessun esame", "no exam");
+    const wk = weakList(); $("pWeak").textContent = wk.length ? wk.slice(0, 3).map((w) => `${w.topic.slice(0, 26)} ×${w.count}`).join(" · ") : T("nessuno registrato", "none yet");
+    const focusing = !!f && Date.now() < f.end; document.body.classList.toggle("focusing", focusing); if (!f) holdScreen(false);
+    if (S.settings.mode && S.settings.mode !== "standard" && !focusing) app.mode = S.settings.mode;
     $("pMode").textContent = app.mode; $("pName").textContent = S.name || T("Studente", "Student");
   };
   setInterval(tick, 1000); tick();
