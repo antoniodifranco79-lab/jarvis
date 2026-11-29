@@ -88,7 +88,7 @@ form.type input::placeholder { color: var(--muted); }
       <input id="typeInput" placeholder="Oppure scrivi qui…" aria-label="Scrivi ad Aurora">
       <button class="icon" type="button" id="setBtn" title="Impostazioni" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     </form>
-    <div class="hint" id="hint">tocca per parlare · tocca mentre parla per interromperla</div>
+    <div class="hint" id="hint">tocca una volta e parla liberamente · tocca mentre parla per interromperla</div>
   </footer>
 </div>
 
@@ -108,12 +108,15 @@ form.type input::placeholder { color: var(--muted); }
       <option value="buttery">Velluto · calda e piena</option>
       <option value="rounded">Rotonda · dolce</option>
       <option value="glassy">Cristallo · limpida</option>
-      <option value="device">Voce femminile del dispositivo</option>
+      <option value="device">Voce femminile del dispositivo (in Edge: Isabella, naturale)</option>
     </select>
   </label>
   <label>Velocità <input id="setRate" type="range" min="0.8" max="1.15" step="0.05" value="0.95"></label>
   <label>Lingua <select id="setLang"><option value="it">Italiano</option><option value="en">English</option></select></label>
-  <label><span><input id="setAuto" type="checkbox" checked> Dopo ogni risposta ricomincia ad ascoltarmi da sola</span></label>
+  <label>Potenza
+    <select id="setPower"><option value="max">Massima · il modello più intelligente, ragiona di più</option><option value="fast">Rapida · risposte più svelte</option></select>
+  </label>
+  <label><span><input id="setAuto" type="checkbox" checked> Mani libere: il microfono resta aperto e la conversazione va avanti da sola (in questa modalità parla con la voce del dispositivo)</span></label>
   <div class="row"><button class="btn" type="button" id="testVoice">Prova la voce</button><button class="btn primary" type="button" id="saveSet">Salva</button></div>
 </div>
 
@@ -123,7 +126,7 @@ form.type input::placeholder { color: var(--muted); }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], settings: { voice: "airy", rate: 0.95, lang: "it", auto: true } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], settings: { voice: "airy", rate: 0.95, lang: "it", auto: true, power: "max" } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -141,12 +144,14 @@ form.type input::placeholder { color: var(--muted); }
     const cached = local.get(); if (cached) S = Object.assign(blank(), cached);
     render();
     try {
+      const loaded = () => { S.settings = Object.assign(blank().settings, S.settings); };
+      loaded();
       const [dbNs, user] = await Promise.all([claude.use("db"), claude.use("user")]);
       const uid = user ? await user.id() : null;
       if (!dbNs || !uid) return;
       db = dbNs; docRef = db.doc(`data/users/${uid}/aurora/state`);
       const snap = await docRef.get();
-      if (snap.exists) { const d = snap.data(); if (d && d.json) S = Object.assign(blank(), JSON.parse(d.json)); render(); }
+      if (snap.exists) { const d = snap.data(); if (d && d.json) { S = Object.assign(blank(), JSON.parse(d.json)); loaded(); } render(); }
       else if (cached) docRef.set({ json: JSON.stringify(S) }).catch(() => {});
     } catch {}
   };
@@ -223,13 +228,18 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const synth = window.speechSynthesis;
   const FEMALE = /(elsa|isabella|alice|federica|paola|silvia|google italiano|samantha|ava|allison|susan|victoria|karen|serena|zira|sonia|jenny|aria|female|donna|woman)/i;
   const MALE = /(\bmale\b|ryan|daniel|george|diego|cosimo|luca|david|giorgio)/i;
-  const deviceVoice = () => { const vs = synth ? synth.getVoices() : []; const lang = it() ? "it" : "en"; const same = vs.filter((v) => v.lang.toLowerCase().startsWith(lang)); return same.find((v) => FEMALE.test(v.name) && !MALE.test(v.name)) || same.find((v) => !MALE.test(v.name)) || same[0] || null; };
+  const deviceVoice = () => {
+    const vs = synth ? synth.getVoices() : []; const lang = it() ? "it" : "en";
+    const same = vs.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang));
+    const score = (v) => (FEMALE.test(v.name) && !MALE.test(v.name) ? 4 : MALE.test(v.name) ? -4 : 0) + (/natural|neural|online|premium|enhanced/i.test(v.name) ? 3 : 0) + (/isabella|elsa|google/i.test(v.name) ? 1 : 0);
+    return same.sort((a, b) => score(b) - score(a))[0] || null;
+  };
   let speakChain = Promise.resolve(), pendingLines = 0;
   const speakLine = (text) => {
     text = text.replace(/[*_#`>]/g, "").trim(); if (!text) return;
     pendingLines++; setState("speaking");
     const done = () => { pendingLines--; if (pendingLines <= 0) { pendingLines = 0; afterSpeaking(); } };
-    if (app.tts && S.settings.voice !== "device") {
+    if (app.tts && S.settings.voice !== "device" && !dictActive) { // Claude's voice can't speak while the microphone is open
       app.tts.add ? app.tts.add([{ text, voice: S.settings.voice, rate: Number(S.settings.rate), language: S.settings.lang }]).then(done, (e) => { if (e && e.code === "unavailable" || e && e.code === "not_granted") app.tts = null; done(); })
                   : app.tts.speak(text, { voice: S.settings.voice, rate: Number(S.settings.rate), language: S.settings.lang }).then(done, done);
       return;
@@ -241,43 +251,51 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       u.onend = end; u.onerror = end; synth.speak(u); setTimeout(() => { if (!synth.speaking && !synth.pending) end(); }, 12000 + text.length * 120);
     }));
   };
-  const hush = () => { try { app.tts && app.tts.stop(); } catch {} try { synth && synth.cancel(); } catch {} pendingLines = 0; };
+  const hush = () => { try { app.tts && app.tts.stop(); } catch {} try { synth && synth.cancel(); } catch {} pendingLines = 0; muteUntil = Date.now() + 300; };
   const afterSpeaking = () => {
-    if (app.state === "speaking") setState("idle");
-    if (S.settings.auto && app.auto && !app.busy) startListening(false);
+    muteUntil = Date.now() + 700; // let the room go quiet: never answer her own echo
+    if (app.state === "speaking") setState(dictActive ? "listening" : "idle");
+    if (!dictActive && S.settings.auto && app.auto && !app.busy) startListening(false);
   };
   const announce = (text) => { $("line").textContent = text; speakLine(text); };
 
   // ---------------------------------------------------------------- voice in (Claude dictation)
-  let heardText = "", silenceTimer = null, listening = false;
+  // Hands-free: the microphone stays open for the whole conversation; while Aurora thinks or speaks, what it
+  // hears is ignored (so she never answers her own voice), and a pause of about a second and a half ends your turn.
+  let heardText = "", silenceTimer = null, dictActive = false, muteUntil = 0;
+  const speakingNow = () => pendingLines > 0 || (synth && synth.speaking);
+  const ignoring = () => app.busy || speakingNow() || Date.now() < muteUntil;
   const startListening = (fromGesture) => {
     if (!app.dict) {
       setState("idle", T("scrivi qui sotto", "type below"));
-      if (fromGesture) { $("line").textContent = T("Qui la voce in entrata non è disponibile (serve Chrome o l'app Claude per computer). Scrivimi qui sotto: ti rispondo comunque a voce.", "Voice input isn't available here (it needs Chrome or the Claude desktop app). Type below and I'll still answer aloud."); $("typeInput").focus(); }
+      if (fromGesture) { $("line").textContent = T("Qui il microfono non è disponibile. Apri questo link in Chrome o Edge (anche sul telefono Android) oppure nell'app Claude per computer. Intanto scrivimi qui sotto: ti rispondo a voce.", "The microphone isn't available here. Open this link in Chrome or Edge (Android phones too) or the Claude desktop app. Meanwhile type below and I'll answer aloud."); $("typeInput").focus(); }
       return;
     }
+    if (dictActive) { setState("listening"); return; }
     heardText = ""; $("heard").textContent = "";
-    app.dict.start({ language: S.settings.lang === "en" ? "en-US" : "it-IT" }).then(() => { listening = true; }).catch((e) => {
-      listening = false;
+    app.dict.start({ language: S.settings.lang === "en" ? "en-US" : "it-IT" }).catch((e) => {
       if (e && e.code === "no_gesture") { setState("tap"); return; }
       if (e && e.code === "not_granted") { app.dict = null; startListening(true); return; }
-      setState("idle");
+      if (app.state === "listening") setState("idle");
     });
   };
-  const finishListening = async () => {
+  const submitHeard = () => {
     clearTimeout(silenceTimer);
-    if (!listening) return;
-    listening = false;
-    try { await app.dict.stop(); } catch {}
     const text = heardText.trim(); heardText = "";
-    if (text) ask(text); else setState("idle");
+    if (!text) return;
+    if (!S.settings.auto && dictActive) app.dict.stop().catch(() => {}); // one turn at a time: free the voice for Claude's tts
+    ask(text);
   };
   const wireDictation = (d) => {
-    d.onPartial(({ text }) => { $("heard").textContent = (heardText + " " + text).trim(); clearTimeout(silenceTimer); silenceTimer = setTimeout(finishListening, 2200); });
-    d.onFinal(({ text }) => { heardText = (heardText + " " + text).trim(); $("heard").textContent = heardText; clearTimeout(silenceTimer); silenceTimer = setTimeout(finishListening, 1400); });
+    d.onPartial(({ text }) => { if (ignoring()) return; $("heard").textContent = (heardText + " " + text).trim(); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 2300); });
+    d.onFinal(({ text }) => { if (ignoring()) return; heardText = (heardText + " " + text).trim(); $("heard").textContent = heardText; clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 1500); });
     d.onState(({ state, reason }) => {
-      if (state === "listening") { listening = true; setState("listening"); }
-      if (state === "idle" && listening) { listening = false; const text = heardText.trim(); heardText = ""; if (text) ask(text); else if (app.state === "listening") setState(reason === "time_limit" ? "tap" : "idle"); }
+      if (state === "listening") { dictActive = true; if (!app.busy && !speakingNow()) setState("listening"); }
+      if (state === "idle") {
+        const was = dictActive; dictActive = false;
+        if (heardText.trim()) { submitHeard(); return; }
+        if (was && !app.busy && !speakingNow()) setState(reason === "time_limit" || reason === "hidden" ? "tap" : "idle");
+      }
     });
   };
 
@@ -300,24 +318,29 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     app.abort = new AbortController();
     try {
       const wrapped = tools.map((t) => ({ ...t, execute: async (input) => { setState("tool", { add_flashcard: T("creo una flashcard…", "making a flashcard…"), start_study_session: T("avvio il timer…", "starting the timer…") }[t.name]); return t.execute(input || {}); } }));
-      const res = await app.sample(messages, { tools: wrapped, signal: app.abort.signal, cache: false, onText: ({ text }) => { if (!text || text === "Thinking...") return; full = text; $("line").textContent = text; flushSentences(false); } });
+      const power = S.settings.power === "max" ? { modelTier: "complex", effort: "high" } : { modelTier: "default" };
+      const res = await app.sample(messages, { ...power, tools: wrapped, signal: app.abort.signal, cache: false, onText: ({ text }) => { if (!text || text === "Thinking...") return; full = text; $("line").textContent = text; flushSentences(false); } });
       full = (res && res.text) || full; $("line").textContent = full; flushSentences(true);
       history.push({ role: "assistant", content: full || "…" });
-      if (!spokenUpTo && !pendingLines) setState("idle");
+      if (res && res.modelTierApplied) $("sub").textContent = (S.name ? T(`con ${S.name}`, `with ${S.name}`) + " · " : "") + T(res.modelTierApplied === "complex" ? "massima potenza" : "modalità rapida", res.modelTierApplied === "complex" ? "maximum power" : "fast mode");
+      if (!spokenUpTo && !pendingLines) setState(dictActive ? "listening" : "idle");
     } catch (e) {
       history.pop();
       const msg = e && e.code === "rate_limited" ? T("Ho bisogno di un attimo di respiro: riprova tra poco.", "I need a short breather: try again in a moment.")
         : e && e.code === "not_granted" ? T("Non ho il permesso di usare Claude da questa pagina: consentilo nelle autorizzazioni dell'artifact.", "I'm not allowed to use Claude from this page: allow it in the artifact's permissions.")
         : T("Qualcosa non ha funzionato. Riprova.", "Something went wrong. Try again.");
-      $("line").textContent = msg; app.auto = false; setState("idle");
+      $("line").textContent = msg; app.auto = false; setState(dictActive ? "listening" : "idle");
     } finally { app.busy = false; if (app.state !== "speaking" && pendingLines === 0) afterSpeaking(); }
   };
 
   // ---------------------------------------------------------------- gestures
   $("orb").addEventListener("click", () => {
-    if (app.state === "speaking" || pendingLines) { hush(); app.auto = true; startListening(true); return; }
-    if (listening) { finishListening(); return; }
+    if (app.state === "speaking" || pendingLines) { hush(); app.auto = true; startListening(true); if (dictActive) setState("listening"); return; } // interrupt her
     if (app.busy) return;
+    if (dictActive) { // a tap while listening: send what you said, or pause the conversation
+      if (heardText.trim()) { submitHeard(); return; }
+      app.auto = false; app.dict.stop().catch(() => {}); setState("idle", T("in pausa · tocca per riprendere", "paused · tap to resume")); return;
+    }
     app.auto = true; startListening(true);
   });
   $("typeForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("typeInput").value; $("typeInput").value = ""; ask(v); });
@@ -325,9 +348,9 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   $("logBtn").onclick = () => { renderLog(); openSheet("logSheet", true); };
   $("closeLog").onclick = () => openSheet("logSheet", false);
   $("newChat").onclick = () => { history = []; renderLog(); $("line").textContent = T("Ripartiamo da capo. Cosa studiamo?", "Fresh start. What are we studying?"); };
-  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; openSheet("setSheet", true); };
+  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; openSheet("setSheet", true); };
   $("closeSet").onclick = () => openSheet("setSheet", false);
-  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked }); };
+  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value }); };
   $("saveSet").onclick = () => { readSettings(); save(); openSheet("setSheet", false); };
   $("testVoice").onclick = () => { readSettings(); hush(); app.auto = false; speakLine(T(`Ciao${S.name ? " " + S.name : ""}, sono Aurora. Ti piace la mia voce?`, `Hi${S.name ? " " + S.name : ""}, I'm Aurora. Do you like my voice?`)); };
   const renderLog = () => {
