@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -86,6 +87,40 @@ def pick_offline_voice(voices, persona: str) -> str | None:
     return None
 
 
+FISH_TTS_URL = "https://api.fish.audio/v1/tts"
+
+
+async def fish_tts(settings: Settings, text: str) -> bytes:
+    """Fish Audio text-to-speech: MP3 bytes in the configured voice (``JARVIS_FISH_VOICE_ID``)."""
+    import httpx
+
+    key = settings.fish_api_key or os.environ.get("FISH_API_KEY", "")
+    if not key:
+        raise RuntimeError("Fish Audio needs JARVIS_FISH_API_KEY (create one at fish.audio, API keys)")
+    body = {
+        "text": text,
+        "reference_id": settings.fish_voice_id,
+        "format": "mp3",
+        "mp3_bitrate": 128,
+        "latency": "balanced",
+        "normalize": True,
+        "prosody": {"speed": settings.fish_speed, "volume": 0},
+    }
+    async with httpx.AsyncClient(timeout=60) as client:
+        r = await client.post(
+            FISH_TTS_URL,
+            headers={"Authorization": f"Bearer {key}", "model": settings.fish_model},
+            json=body,
+        )
+    if r.status_code != 200:
+        try:
+            detail = r.json().get("message", "")
+        except ValueError:
+            detail = r.text[:200]
+        raise RuntimeError(f"Fish Audio error {r.status_code}: {detail}")
+    return r.content
+
+
 class Speaker:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -115,6 +150,8 @@ class Speaker:
                 if chunk["type"] == "audio":
                     chunks.extend(chunk["data"])
             return bytes(chunks)
+        if self.engine == "fish":
+            return await fish_tts(self.settings, text)
         if self.engine == "elevenlabs":
             import httpx
 

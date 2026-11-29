@@ -138,11 +138,15 @@ class Settings:
     workspace: Path = field(default_factory=lambda: Path.home() / "jarvis-workspace")
 
     # --- voice ---
-    tts_engine: Literal["edge", "elevenlabs", "pyttsx3", "none"] = "edge"
+    tts_engine: Literal["edge", "fish", "elevenlabs", "pyttsx3", "none"] = "edge"
     tts_voice_en: str = ""  # empty = the persona's voice (en-US-AvaNeural / en-GB-RyanNeural)
     tts_voice_it: str = ""  # empty = the persona's voice (it-IT-IsabellaNeural / it-IT-DiegoNeural)
     tts_rate: str = ""  # empty = persona default ("-6%" soft and unhurried / "+5%")
     tts_pitch: str = ""  # empty = persona default ("-3Hz" a touch lower and warmer / "+0Hz")
+    fish_api_key: str = ""  # fish.audio API key (Fish Audio's free model needs no credit)
+    fish_voice_id: str = "5c70c1708a204ce5ad469b02b8202355"  # "Voz Italiana (Mulher)": deep, calm, intimate
+    fish_model: str = "s2.1-pro-free"  # the free Fish Audio model; s2.1-pro for the paid one
+    fish_speed: float = 0.95
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = ""
     stt_model: str = "small"
