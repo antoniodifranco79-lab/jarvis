@@ -44,6 +44,7 @@ button.chip:hover, button.chip:focus-visible { border-color: var(--red-dim); col
 .strip { display: none; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .strip .t { flex: none; }
 .main { display: grid; grid-template-columns: 220px minmax(0, 1fr) 220px; gap: 18px; min-height: 0; min-width: 0; }
+.panel { transition: transform .25s ease-out; transform-origin: center; }
 .panel { align-self: stretch; align-content: safe center; display: grid; gap: 10px; min-width: 0; min-height: 0; max-height: 100%; overflow-y: auto; scrollbar-width: none; padding-block: 2px; }
 .panel::-webkit-scrollbar { display: none; }
 .tele { position: relative; padding: 10px 12px 11px; background: var(--panel); border-left: 1px solid var(--line); }
@@ -639,6 +640,36 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     box.appendChild(grades); body.appendChild(box);
   };
 
+  document.addEventListener("keydown", (e) => {
+    if (!app.review || $("board").hidden || /input|textarea|select/i.test(document.activeElement?.tagName || "")) return;
+    const card = document.querySelector(".fc .card"); if (!card) return;
+    if (e.code === "Space") { e.preventDefault(); card.classList.toggle("flip"); }
+    const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code]; if (n != null) document.querySelectorAll(".fc .grades .btn")[n]?.click();
+  });
+
+  // ---------------------------------------------------------------- daily briefing: the first thing you see each day
+  const showBriefing = () => { S.board.push({ type: "briefing", title: T("Briefing di oggi", "Today's briefing"), at: Date.now(), ephemeral: true }); showBoard(S.board.length - 1); };
+  const renderBriefing = (body) => {
+    const box = el("div", "qz"); const ex = nextExam(), wk = weakList(), dueN = due().length;
+    const mins = S.log.filter((l) => l.day === today() && l.kind !== "chat").reduce((a, l) => a + (l.min || 0), 0);
+    const facts = [
+      [T("prossimo esame", "next exam"), ex ? `${ex.subject} · ${fmtDay(ex.date)} · ${daysTo(ex.date)} ${T("giorni", "days")}` : T("nessuno in agenda", "none scheduled")],
+      [T("flashcard da ripassare", "flashcards due"), String(dueN)],
+      [T("punto più debole", "weakest spot"), wk[0] ? `${wk[0].subject} · ${wk[0].topic} (×${wk[0].count})` : T("nessuno", "none")],
+      [T("studio di oggi", "studied today"), `${Math.round(mins)} / ${S.settings.goal || 60} min`],
+      [T("serie", "streak"), `${streak()} ${streak() === 1 ? T("giorno", "day") : T("giorni", "days")}`],
+    ];
+    const tbl = el("div", "tbl"); const t = el("table"); const tb = el("tbody"); facts.forEach(([k, v]) => { const r = el("tr"); r.append(el("th", "", k), el("td", "", v)); tb.appendChild(r); }); t.appendChild(tb); tbl.appendChild(t); box.appendChild(tbl);
+    const acts = el("div", "grades"); acts.style.justifyContent = "flex-start";
+    const act = (label, fn) => { const b = el("button", "btn primary", label); b.type = "button"; b.onclick = fn; acts.appendChild(b); };
+    if (dueN) act(T(`Ripassa ${dueN} flashcard`, `Review ${dueN} cards`), () => openReview(""));
+    if (wk[0]) act(T(`Lavora su: ${wk[0].topic.slice(0, 28)}`, `Work on: ${wk[0].topic.slice(0, 28)}`), () => ask(T(`Lavoriamo sul mio punto debole "${wk[0].topic}" (${wk[0].subject}): spiegamelo di nuovo e poi verificami.`, `Let's work on my weak spot "${wk[0].topic}" (${wk[0].subject}).`)));
+    if (ex) act(T(`Piano per ${ex.subject}`, `Plan for ${ex.subject}`), () => ask(T(`Prepara il piano di studio fino all'esame di ${ex.subject} del ${ex.date}.`, `Plan my study up to the ${ex.subject} exam on ${ex.date}.`)));
+    act(T("Cosa studio oggi?", "What should I study today?"), () => ask(T("Cosa conviene studiare oggi? Decidi in base a esami, punti deboli e flashcard in scadenza, e proponimi il primo blocco.", "What should I study today? Decide from exams, weak spots and due cards.")));
+    act(T("Libreria funzioni", "Function library"), () => openLib());
+    box.appendChild(acts); body.appendChild(box);
+  };
+
   // ---------------------------------------------------------------- interactive quiz on the board
   const renderQuiz = (item, body) => {
     const wrap = el("div", "qz"); const picks = item.picks || (item.picks = {});
@@ -655,7 +686,10 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
         opts.appendChild(b); });
       box.appendChild(opts); if (picks[i] != null && q.why) box.appendChild(el("div", "why", q.why)); wrap.appendChild(box);
     });
-    upd(); wrap.prepend(sc); body.appendChild(wrap);
+    upd(); wrap.prepend(sc);
+    if (done() && score() < item.questions.length) { const again = el("button", "btn primary", T("Rifai le sbagliate", "Retry the wrong ones")); again.type = "button";
+      again.onclick = () => pushBoard({ type: "quiz", title: item.title + T(" · ripresa", " · retry"), subject: item.subject, questions: item.questions.filter((q, k) => picks[k] !== q.answer), picks: {} }); wrap.appendChild(again); }
+    body.appendChild(wrap);
   };
 
   // ---------------------------------------------------------------- exports (Anki and the journal)
@@ -684,7 +718,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     $("board").classList.remove("g3"); G3.hideGraph(); $("b3d").hidden = true;
     $("board").classList.remove("fly"); void $("board").offsetWidth; $("board").classList.add("fly");
     if (item.type === "diagram") {
-      if (G3.ready && G3.showGraph(item.code)) { $("b3d").hidden = false; $("b3d").textContent = "2D"; $("board").classList.add("g3"); return; }
+      if (G3.ready && G3.showGraph(item.code, item.title)) { $("b3d").hidden = false; $("b3d").textContent = "2D"; $("board").classList.add("g3"); return; }
       try { const holder = el("div"); holder.innerHTML = await renderDiagram(item.code); body.appendChild(holder); }
       catch (e) { body.appendChild(el("p", "err", T("Questo schema non si riesce a disegnare.", "This diagram can't be drawn."))); body.appendChild(el("pre", "", item.code)); }
     } else if (item.type === "notes") {
@@ -694,6 +728,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     } else if (item.type === "cloze") { renderCloze(item, body);
     } else if (item.type === "quiz") { renderQuiz(item, body);
     } else if (item.type === "review") { renderReview(body);
+    } else if (item.type === "briefing") { renderBriefing(body);
     } else if (item.type === "table") {
       const wrap = el("div", "tbl"), tb = el("table"), tr = el("tr");
       (item.columns || []).forEach((c) => tr.appendChild(el("th", "", c))); const thead = el("thead"); thead.appendChild(tr); tb.appendChild(thead);
@@ -705,7 +740,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const toggle3D = async () => {
     const item = S.board[boardIdx]; if (!item || item.type !== "diagram") return;
     if ($("board").classList.contains("g3")) { $("board").classList.remove("g3"); G3.hideGraph(); $("b3d").textContent = "3D"; const holder = el("div"); try { holder.innerHTML = await renderDiagram(item.code); } catch { holder.appendChild(el("pre", "", item.code)); } $("bBody").textContent = ""; $("bBody").appendChild(holder); }
-    else if (G3.showGraph(item.code)) { $("bBody").textContent = ""; $("board").classList.add("g3"); $("b3d").textContent = "2D"; }
+    else if (G3.showGraph(item.code, item.title)) { $("bBody").textContent = ""; $("board").classList.add("g3"); $("b3d").textContent = "2D"; }
   };
   const pushBoard = async (item) => { item.at = Date.now(); S.board.push(item); save(); await showBoard(S.board.length - 1); };
   const asMarkdown = (item) => item.type === "diagram" ? "# " + item.title + "\n\n```mermaid\n" + item.code + "\n```\n"
@@ -824,6 +859,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     ["Lingue", "Verbi irregolari", "Interrogami sui verbi irregolari, uno alla volta."],
     ["Lingue", "Pronuncia", "Leggimi ad alta voce frasi utili su {t} e spiegami la pronuncia."],
     ["Lingue", "Simulazione d'esame orale di lingua", "Simula un esame orale di lingua su {t} e valutami."],
+    ["Pianificare", "Briefing di oggi", "__briefing__"],
     ["Pianificare", "Registra un esame", "Ho un esame su {t}: chiedimi la data e gli argomenti e registralo."],
     ["Pianificare", "Piano fino all'esame", "Prepara il piano di studio giorno per giorno fino al mio prossimo esame."],
     ["Pianificare", "Piano della settimana", "Organizzami la settimana di studio con blocchi realistici."],
@@ -869,12 +905,13 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     cats.forEach((cat) => {
       const items = LIB.filter((x) => x[0] === cat && (!q || (x[1] + " " + x[2] + " " + cat).toLowerCase().includes(q))); if (!items.length) return;
       const sec = el("section", "libcat"); sec.appendChild(el("h3", "", `${cat} · ${items.length}`)); const grid = el("div", "libgrid");
-      items.forEach(([, name, prompt]) => { const b = el("button", "libitem"); b.type = "button"; b.append(el("b", "", name), el("small", "", prompt.replace("{t}", "…"))); b.onclick = () => runLib(prompt); grid.appendChild(b); shown++; });
+      items.forEach(([, name, prompt]) => { const b = el("button", "libitem"); b.type = "button"; b.append(el("b", "", name), el("small", "", prompt === "__briefing__" ? T("Esami, flashcard, punti deboli e cosa fare adesso.", "Exams, cards, weak spots and what to do now.") : prompt.replace("{t}", "…"))); b.onclick = () => runLib(prompt); grid.appendChild(b); shown++; });
       sec.appendChild(grid); box.appendChild(sec);
     });
     $("libCount").textContent = `${shown} ${T("funzioni", "functions")}`;
   };
   const runLib = (prompt) => {
+    if (prompt === "__briefing__") { $("libSheet").hidden = true; showBriefing(); return; }
     const topic = $("libTopic").value.trim() || app.lastTopic || T("l'argomento che stiamo studiando", "the topic we are studying");
     if ($("libTopic").value.trim()) app.lastTopic = $("libTopic").value.trim();
     $("libSheet").hidden = true; ask(prompt.replace(/\{t\}/g, topic));
@@ -981,7 +1018,11 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   { let dragging = null; const bb = $("bBody");
     bb.addEventListener("pointerdown", (e) => { if (!$("board").classList.contains("g3")) return; dragging = { x: e.clientX, y: e.clientY }; bb.setPointerCapture(e.pointerId); });
     bb.addEventListener("pointermove", (e) => { if (!dragging) return; G3.drag(e.clientX - dragging.x, e.clientY - dragging.y); dragging = { x: e.clientX, y: e.clientY }; });
-    bb.addEventListener("pointerup", () => { dragging = null; }); bb.addEventListener("pointercancel", () => { dragging = null; }); } $("bPrev").onclick = () => showBoard(boardIdx - 1); $("bNext").onclick = () => showBoard(boardIdx + 1); $("bSave").onclick = saveBoardItem;
+    let downAt = null;
+    bb.addEventListener("pointerdown", (e) => { downAt = { x: e.clientX, y: e.clientY }; });
+    bb.addEventListener("pointermove", (e) => { if (!dragging && $("board").classList.contains("g3")) G3.hover(e.clientX, e.clientY); });
+    bb.addEventListener("pointerup", (e) => { const moved = downAt ? Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) : 99; dragging = null; downAt = null;
+      if (moved < 6 && $("board").classList.contains("g3")) { const n = G3.tap(e.clientX, e.clientY); if (n) ask(T(`Spiegami "${n.label}" nel contesto di "${n.title}"${n.linked.length ? " e il suo legame con " + n.linked.slice(0, 3).join(", ") : ""}.`, `Explain "${n.label}" in the context of "${n.title}"${n.linked.length ? " and how it links to " + n.linked.slice(0, 3).join(", ") : ""}.`)); } }); bb.addEventListener("pointercancel", () => { dragging = null; }); } $("bPrev").onclick = () => showBoard(boardIdx - 1); $("bNext").onclick = () => showBoard(boardIdx + 1); $("bSave").onclick = saveBoardItem;
   $("attachBtn").onclick = () => $("fileInput").click();
   $("scanBtn").onclick = () => $("camInput").click();
   $("camInput").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; if (!files.length) return; setState("tool", T("analisi visiva…", "visual analysis…")); addFiles(files, T("Ho inquadrato questo con la fotocamera. Dimmi in una riga cosa vedi, poi aiutami a studiarlo.", "I pointed the camera at this. Tell me in one line what you see, then help me study it.")); };
@@ -1079,7 +1120,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     let T3, renderer, scene, camera, gScene, gCam, root, core, glow, particles, grid, readout, readoutTex, readoutKey = "";
     const ringMats = [], accMats = [], words = [], sentences = [];
     let graph = null, graphRot = { x: 0.25, y: 0, vx: 0, vy: 0.0025 }, graphZoom = 0, heardCount = 0, heardSeen = "";
-    const W3 = 0xeef1f3, RED3 = 0xff3b2f;
+    const W3 = 0xeef1f3, RED3 = 0xff3b2f; let composer = null, bloom = null;
     const accFor = (s) => (s === "listening" ? 0x5ef0b4 : s === "tool" || s === "tap" ? 0xffb14a : RED3);
 
     const circlePts = (r, a0 = 0, a1 = Math.PI * 2, n = 128) => { const p = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * (i / n); p.push(new T3.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0)); } return p; };
@@ -1124,7 +1165,18 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
         root.add(g);
       });
       // core: a white light with an additive glow
-      core = new T3.Mesh(new T3.SphereGeometry(0.32, 32, 32), new T3.MeshBasicMaterial({ color: 0xffffff }));
+      // energy core: a noise-displaced sphere with a fresnel rim, reacting to the voice
+      const coreMat = new T3.ShaderMaterial({ transparent: true, depthWrite: false, blending: T3.AdditiveBlending,
+        uniforms: { uTime: { value: 0 }, uLevel: { value: 0 }, uColor: { value: new T3.Color(RED3) } },
+        vertexShader: `uniform float uTime; uniform float uLevel; varying vec3 vN; varying vec3 vV;
+          float n3(vec3 p){ return sin(p.x*3.1+uTime*1.7)*sin(p.y*2.7-uTime*1.3)*sin(p.z*3.3+uTime*0.9); }
+          void main(){ vec3 p = position + normal * (n3(position*2.0) * (0.05 + uLevel*0.22) + sin(uTime*2.0)*0.01);
+            vec4 mv = modelViewMatrix * vec4(p,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `uniform vec3 uColor; uniform float uLevel; uniform float uTime; varying vec3 vN; varying vec3 vV;
+          void main(){ float f = pow(1.0 - max(dot(vN, vV), 0.0), 2.2); float core = pow(max(dot(vN, vV), 0.0), 3.0);
+            vec3 c = mix(uColor * (1.2 + uLevel), vec3(1.0), core * 0.9); float a = clamp(f * 1.4 + core * 0.95, 0.0, 1.0);
+            gl_FragColor = vec4(c * (0.8 + 0.4 * sin(uTime * 3.0 + f * 6.0) * uLevel + 0.4), a); }` });
+      core = new T3.Mesh(new T3.IcosahedronGeometry(0.36, 5), coreMat);
       glow = new T3.Sprite(new T3.SpriteMaterial({ map: glowTexture(), color: RED3, transparent: true, depthWrite: false, blending: T3.AdditiveBlending }));
       glow.scale.set(3.2, 3.2, 1); root.add(core, glow);
       const flare = new T3.Sprite(new T3.SpriteMaterial({ map: glow.material.map, color: 0xffffff, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); flare.scale.set(1.6, 1.6, 1); root.add(flare); core.userData.flare = flare;
@@ -1201,46 +1253,65 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       const c = P.reduce((a, p) => a.add(p), new T3.Vector3()).multiplyScalar(1 / P.length); P.forEach((p) => p.sub(c));
       const rad = Math.max(...P.map((p) => p.length()), 1); P.forEach((p) => p.multiplyScalar(3.4 / rad)); return { P, E };
     };
-    api.showGraph = (code) => {
+    let graphTitle = "", hits = [], hoverIdx = -1; const ray = () => (api._ray ||= new T3.Raycaster());
+    api.showGraph = (code, title = "") => {
       if (!api.ready) return false;
       api.hideGraph();
       const { nodes, edges } = parseFlow(code); if (nodes.length < 2 || !edges.length) return false;
-      const { P, E } = layout(nodes, edges);
-      const g = new T3.Group(); const pulses = [];
-      E.forEach(([a, b]) => { const [l] = line([P[a], P[b]], RED3, 0.55); g.add(l);
-        const dot = new T3.Mesh(new T3.SphereGeometry(0.035, 8, 8), new T3.MeshBasicMaterial({ color: 0xffffff })); dot.userData = { a: P[a], b: P[b], off: Math.random() }; g.add(dot); pulses.push(dot); });
+      const { P, E } = layout(nodes, edges); graphTitle = title;
+      const deg = nodes.map(() => 0); E.forEach(([a, b]) => { deg[a]++; deg[b]++; }); const maxDeg = Math.max(...deg, 1);
+      const g = new T3.Group(); const pulses = [], edgeObjs = [], nodeObjs = []; hits = [];
+      E.forEach(([a, b]) => { const [l, m] = line([P[a], P[b]], RED3, 0.55); g.add(l); edgeObjs.push({ a, b, m });
+        const dot = new T3.Mesh(new T3.SphereGeometry(0.035, 8, 8), new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true })); dot.userData = { a: P[a], b: P[b], off: Math.random() }; g.add(dot); pulses.push(dot); });
       nodes.forEach((n, i) => {
-        const m = new T3.Mesh(new T3.SphereGeometry(0.09, 16, 16), new T3.MeshBasicMaterial({ color: 0xffffff })); m.position.copy(P[i]); g.add(m);
-        const halo = new T3.Sprite(new T3.SpriteMaterial({ map: glow.material.map, color: RED3, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); halo.scale.set(0.7, 0.7, 1); halo.position.copy(P[i]); g.add(halo);
-        const lab = textSprite(n.label, { size: 46, maxWidth: 520, bar: "rgba(255,59,47,.95)", bg: "rgba(8,10,12,.72)", weight: 400 }); setHeight(lab, lab.userData.aspect < 2.2 ? 0.75 : 0.5); lab.position.copy(P[i]).add(new T3.Vector3(0, 0.3, 0)); g.add(lab);
+        const k = 0.75 + 0.9 * (deg[i] / maxDeg);
+        const m = new T3.Mesh(new T3.SphereGeometry(0.09 * k, 16, 16), new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true })); m.position.copy(P[i]); g.add(m);
+        const halo = new T3.Sprite(new T3.SpriteMaterial({ map: glow.material.map, color: RED3, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); halo.scale.set(0.7 * k, 0.7 * k, 1); halo.position.copy(P[i]); g.add(halo);
+        const lab = textSprite(n.label, { size: 46, maxWidth: 520, bar: "rgba(255,59,47,.95)", bg: "rgba(8,10,12,.72)", weight: deg[i] === maxDeg ? 500 : 400 }); setHeight(lab, (lab.userData.aspect < 2.2 ? 0.75 : 0.5) * (deg[i] === maxDeg ? 1.2 : 1)); lab.position.copy(P[i]).add(new T3.Vector3(0, 0.3 * k, 0)); g.add(lab);
+        const hit = new T3.Mesh(new T3.SphereGeometry(0.38, 8, 8), new T3.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.copy(P[i]); hit.userData.idx = i; g.add(hit); hits.push(hit);
+        nodeObjs.push({ m, halo, lab, base: 0.7 * k, label: n.label });
       });
-      g.userData.pulses = pulses; gScene.add(g); graph = g; graphZoom = 0; graphRot = { x: 0.25, y: 0, vx: 0, vy: 0.0025 };
+      g.userData = { pulses, edgeObjs, nodeObjs }; gScene.add(g); graph = g; graphZoom = 0; hoverIdx = -1; graphRot = { x: 0.25, y: 0, vx: 0, vy: 0.0025 };
       return true;
     };
+    const pick = (clientX, clientY) => {
+      if (!graph) return -1; const r = $("bBody").getBoundingClientRect();
+      const v = new T3.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+      ray().setFromCamera(v, gCam); const hit = ray().intersectObjects(hits)[0]; return hit ? hit.object.userData.idx : -1;
+    };
+    api.hover = (x, y) => { const i = pick(x, y); hoverIdx = i; $("bBody").style.cursor = i >= 0 ? "pointer" : ""; };
+    api.tap = (x, y) => { const i = pick(x, y); if (i < 0) return null; const n = graph.userData.nodeObjs[i]; const linked = graph.userData.edgeObjs.filter((e) => e.a === i || e.b === i).map((e) => graph.userData.nodeObjs[e.a === i ? e.b : e.a].label); return { label: n.label, title: graphTitle, linked }; };
     api.hideGraph = () => { if (graph) { gScene.remove(graph); dispose(graph); graph = null; } };
     api.drag = (dx, dy) => { graphRot.vy = dx * 0.0006; graphRot.y += dx * 0.006; graphRot.x = Math.max(-1.2, Math.min(1.2, graphRot.x + dy * 0.006)); };
 
     // ------------------------------------------------ frame
-    let lastAcc = null, t0 = performance.now();
+    let lastAcc = null, t0 = performance.now(); const par = { x: 0, y: 0, tx: 0, ty: 0 };
+    addEventListener("pointermove", (e) => { if (reduced) return; par.tx = e.clientX / innerWidth * 2 - 1; par.ty = e.clientY / innerHeight * 2 - 1;
+      document.querySelectorAll(".panel").forEach((el, i) => { el.style.transform = `perspective(900px) rotateY(${(i ? -9 : 9) + par.tx * 4}deg) rotateX(${-par.ty * 3}deg)`; }); });
     api.frame = (s, lv) => {
       const now = performance.now(), t = (now - t0) / 1000; const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
       if (renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.floor(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
       // keep the scene's origin on the orb: the camera's view is offset to the orb's centre and dollied to its size
       const r = $("orb").getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2; const orbR = Math.max(20, r.width / 2);
       camera.aspect = w / h; const tan = Math.tan((camera.fov * Math.PI) / 360); const dist = (3.15 * h) / (2 * tan * orbR);
-      const sway = reduced ? 0 : 0.35; camera.position.set(Math.sin(t * 0.1) * sway * dist * 0.05, Math.cos(t * 0.13) * sway * dist * 0.03, dist); camera.lookAt(0, 0, 0);
+      const sway = reduced ? 0 : 0.35; par.x += (par.tx - par.x) * 0.05; par.y += (par.ty - par.y) * 0.05;
+      camera.position.set(Math.sin(t * 0.1) * sway * dist * 0.05 + par.x * dist * 0.12, Math.cos(t * 0.13) * sway * dist * 0.03 - par.y * dist * 0.08, dist); camera.lookAt(0, 0, 0);
       camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h); camera.updateProjectionMatrix();
       const acc = accFor(s); if (acc !== lastAcc) { accMats.forEach((m) => m.color.setHex(acc)); glow.material.color.setHex(acc); lastAcc = acc; }
       const speed = reduced ? 0 : s === "thinking" || s === "tool" ? 3 : s === "idle" ? 0.4 : 1.2;
       root.children.forEach((g) => { const sp = g.userData.spin; if (sp) { g.rotation.z += sp[2] * 0.016 * speed; g.rotation.y += 0.0015 * speed; } });
       const pulse = 1 + lv * 0.6 + Math.sin(t * (s === "idle" ? 1.3 : 3.2)) * 0.06;
+      core.material.uniforms.uTime.value = t; core.material.uniforms.uLevel.value = lv; core.material.uniforms.uColor.value.setHex(acc);
+      particles.scale.setScalar(1 + lv * 0.25); particles.material.size = 0.04 + lv * 0.05;
       core.scale.setScalar(pulse); glow.scale.setScalar(3.2 * pulse); core.userData.flare.scale.setScalar(1.6 * (1 + lv));
       particles.rotation.y += 0.0006 * (speed + 0.5); grid.position.z = (t * 0.6) % (80 / 60);
       updateReadout(); readout.visible = $("board").hidden && w > 700;
       // words fly to the core and dissolve; sentences drift up and fade
       for (let i = words.length - 1; i >= 0; i--) { const sp = words[i], k = (now - sp.userData.born) / sp.userData.life; if (k >= 1) { scene.remove(sp); dispose(sp); words.splice(i, 1); continue; } const e = k * k; sp.position.lerpVectors(sp.userData.from, new T3.Vector3(0, 0, 0), e); sp.material.opacity = Math.min(1, (1 - k) * 2.2); }
       for (let i = sentences.length - 1; i >= 0; i--) { const sp = sentences[i], k = (now - sp.userData.born) / sp.userData.life; if (k >= 1) { scene.remove(sp); dispose(sp); sentences.splice(i, 1); continue; } sp.position.y += ((sp.userData.target ?? -3.55) - sp.position.y) * 0.08; sp.material.opacity = Math.min(1, (1 - k) * 3, k * 8); }
-      renderer.setScissorTest(false); renderer.clear(); renderer.setViewport(0, 0, w, h); renderer.render(scene, camera);
+      renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
+      if (composer) { if (composer._w !== w || composer._h !== h) { composer.setSize(w, h); composer._w = w; composer._h = h; } composer.render(); }
+      else { renderer.clear(); renderer.render(scene, camera); }
       // the board's concept map: fly in, then slow orbit
       if (graph && !$("board").hidden) {
         const br = $("bBody").getBoundingClientRect(); const bx = br.left, by = h - br.bottom, bw = br.width, bh = br.height;
@@ -1250,6 +1321,10 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
           if (!reduced) { graphRot.y += graphRot.vy; graphRot.vy += (0.0025 - graphRot.vy) * 0.02; }
           graph.rotation.set(graphRot.x, graphRot.y, 0);
           graph.userData.pulses.forEach((d) => { const k = (t * 0.35 + d.userData.off) % 1; d.position.lerpVectors(d.userData.a, d.userData.b, k); });
+          const grow = Math.min(1, graphZoom * 1.6), ge = 1 - Math.pow(1 - grow, 3); graph.scale.setScalar(0.2 + 0.8 * ge);
+          const lit = new Set(); if (hoverIdx >= 0) { lit.add(hoverIdx); graph.userData.edgeObjs.forEach((e) => { if (e.a === hoverIdx || e.b === hoverIdx) { lit.add(e.a); lit.add(e.b); } }); }
+          graph.userData.nodeObjs.forEach((n, i) => { const on = hoverIdx < 0 || lit.has(i); const o = on ? 1 : 0.18; n.m.material.opacity = o; n.halo.material.opacity = on ? (i === hoverIdx ? 1 : 0.8) : 0.1; n.lab.material.opacity = on ? 1 : 0.25; n.halo.scale.setScalar(i === hoverIdx ? n.base * 1.9 : n.base); });
+          graph.userData.edgeObjs.forEach((e) => { e.m.opacity = hoverIdx < 0 ? 0.55 : (e.a === hoverIdx || e.b === hoverIdx ? 1 : 0.08); });
           renderer.setScissorTest(true); renderer.setScissor(bx, by, bw, bh); renderer.setViewport(bx, by, bw, bh); renderer.clearDepth(); renderer.render(gScene, gCam); renderer.setScissorTest(false);
         }
       }
@@ -1262,6 +1337,15 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
         renderer = new T3.WebGLRenderer({ canvas: cv3, antialias: true, alpha: true, powerPreference: "high-performance" });
         renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1)); renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
         build(); api.ready = true; document.body.classList.add("g3d");
+        // cinematic bloom (optional: the scene works without it)
+        try {
+          for (const f of ["shaders/CopyShader.js", "shaders/LuminosityHighPassShader.js", "postprocessing/EffectComposer.js", "postprocessing/RenderPass.js", "postprocessing/ShaderPass.js", "postprocessing/UnrealBloomPass.js"]) await loadScript("https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/" + f);
+          renderer.setClearColor(0x060708, 1); scene.background = null;
+          const bgGlow = new T3.Sprite(new T3.SpriteMaterial({ map: glow.material.map, color: 0x2a2d31, transparent: true, depthWrite: false })); bgGlow.scale.set(60, 60, 1); bgGlow.position.set(0, 0, -25); scene.add(bgGlow);
+          composer = new T3.EffectComposer(renderer); composer.setPixelRatio(Math.min(1.25, window.devicePixelRatio || 1));
+          composer.addPass(new T3.RenderPass(scene, camera));
+          bloom = new T3.UnrealBloomPass(new T3.Vector2(innerWidth, innerHeight), innerWidth < 700 ? 0.7 : 1.05, 0.55, 0.28); composer.addPass(bloom);
+        } catch (e) { composer = null; renderer.setClearColor(0x000000, 0); console.warn("bloom unavailable", e); }
         renderer.setAnimationLoop(null);
       } catch (e) { console.warn("3D unavailable, keeping the 2D dial", e); api.ready = false; }
     };
@@ -1382,6 +1466,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   if (synth) synth.getVoices();
   loadState();
   G3.init();
+  setTimeout(() => { if (S.lastBriefing !== today() && (S.exams.length || S.cards.length || S.mistakes.length || S.log.length)) { S.lastBriefing = today(); save(); showBriefing(); } }, 2200);
   if (window.claude && claude.use) {
     claude.use("sample").then((s) => { app.sample = s; if (!s) { $("line").textContent = T("Apri questa pagina in Claude per parlare con me.", "Open this page in Claude to talk with me."); } });
     claude.use("dictation").then((d) => { app.dict = d; if (d) wireDictation(d); else $("hint").textContent = T("microfono non disponibile · input testuale, risposta vocale", "no microphone · text in, voice out"); });
