@@ -82,7 +82,8 @@ form.type input::placeholder { color: var(--muted); }
 .board-head h2 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: .9rem; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); min-width: 0; text-wrap: balance; }
 .board-head .tools { display: flex; gap: 6px; flex-wrap: wrap; }
 .btn { font: 600 .82rem var(--font-mono); letter-spacing: .06em; padding: 7px 14px; border: 1px solid var(--line); background: var(--cyan-soft); color: var(--fg); cursor: pointer; }
-.btn:disabled { opacity: .35; cursor: default; }
+.btn:disabled, .btn[aria-disabled] { opacity: .35; cursor: default; }
+a.btn { text-decoration: none; display: inline-block; }
 .btn.primary { background: var(--cyan); color: #011018; border-color: var(--cyan); }
 .btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .board-head .btn { padding: 5px 10px; font-size: .74rem; }
@@ -218,6 +219,8 @@ form.type input::placeholder { color: var(--muted); }
     </select>
   </label>
   <label id="devVoiceRow">Voce del dispositivo <select id="setDevVoice"></select></label>
+  <label>Il tuo Telegram, per farti chiamare da Aurora <input id="setTg" placeholder="@tuonome" autocomplete="off"></label>
+  <div class="row"><a class="btn" id="tgAuth" href="https://api2.callmebot.com/txt/login.php" target="_blank" rel="noopener">1 · Autorizza le chiamate</a><a class="btn" id="tgTest" href="#" target="_blank" rel="noopener">2 · Chiamami ora (prova)</a></div>
   <label>Velocità <input id="setRate" type="range" min="0.8" max="1.15" step="0.05" value="0.95"></label>
   <label>Lingua <select id="setLang"><option value="it">Italiano</option><option value="en">English</option></select></label>
   <label>Potenza
@@ -233,7 +236,7 @@ form.type input::placeholder { color: var(--muted); }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], settings: { voice: "device", deviceVoice: "", rate: 0.95, lang: "it", auto: true, power: "max" } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], settings: { voice: "device", deviceVoice: "", telegram: "", rate: 0.95, lang: "it", auto: true, power: "max" } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -588,11 +591,17 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   $("logBtn").onclick = () => { renderLog(); openSheet("logSheet", true); };
   $("closeLog").onclick = () => openSheet("logSheet", false);
   $("newChat").onclick = () => { history = []; renderLog(); $("line").textContent = T("Ripartiamo da capo. Cosa studiamo?", "Fresh start. What are we studying?"); };
-  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; fillDeviceVoices(); openSheet("setSheet", true); };
+  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); openSheet("setSheet", true); };
   $("closeSet").onclick = () => openSheet("setSheet", false);
-  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, deviceVoice: $("setDevVoice").value });
+  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim() });
     if (S.settings.voice !== "device" && S.settings.auto) S.settings.auto = false; // a Claude voice can't speak with the microphone open
     lockedVoice = null; };
+  // Phone calls, free: CallMeBot rings you on Telegram and reads the message aloud (Italian female Google voice).
+  const callUrl = (text) => { const u = (S.settings.telegram || "").trim(); if (!u) return ""; const user = /^\+?\d+$/.test(u) ? u : "@" + u.replace(/^@/, "");
+    return "https://api.callmebot.com/start.php?" + new URLSearchParams({ user, text: String(text).slice(0, 250), lang: it() ? "it-IT-Standard-A" : "en-US-Standard-C", rpt: "2", cc: "missed" }).toString(); };
+  const updateTgLink = () => { const tmp = S.settings.telegram; S.settings.telegram = $("setTg").value.trim(); const url = callUrl(T(`Ciao${S.name ? " " + S.name : ""}, sono Aurora. Questa è una chiamata di prova: è ora di studiare!`, "Hi, it's Aurora. This is a test call: time to study!")); S.settings.telegram = tmp; $("tgTest").href = url || "#"; $("tgTest").toggleAttribute("aria-disabled", !url); };
+  $("setTg").addEventListener("input", updateTgLink);
+  $("tgTest").addEventListener("click", (e) => { if ($("tgTest").getAttribute("href") === "#") { e.preventDefault(); $("setTg").focus(); } });
   const fillDeviceVoices = () => {
     const sel = $("setDevVoice"); sel.textContent = "";
     const vs = voicesFor(); if (!vs.length) { const o = document.createElement("option"); o.value = ""; o.textContent = T("nessuna voce trovata", "no voice found"); sel.appendChild(o); return; }
