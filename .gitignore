@@ -16,3 +16,4 @@ venv/
 .jarvis/
 jarvis-workspace/
 .DS_Store
+!audio/calls/*.mp3
