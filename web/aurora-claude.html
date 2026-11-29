@@ -158,6 +158,11 @@ a.btn { text-decoration: none; display: inline-block; }
 .fc .grades { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 body.focusing .panel { opacity: .35; transition: opacity .6s; }
 body.focusing .panel:hover { opacity: 1; }
+.libcat { margin-top: 14px; } .libcat h3 { margin: 0 0 8px; font-family: var(--font-mono); font-weight: 500; font-size: .62rem; letter-spacing: .24em; text-transform: uppercase; color: var(--red); }
+.libgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 6px; }
+.libitem { text-align: left; display: grid; gap: 4px; padding: 10px 12px; background: #0a0b0d; color: var(--fg-2); border: 1px solid var(--line); cursor: pointer; font: inherit; min-width: 0; }
+.libitem:hover, .libitem:focus-visible { background: #121418; color: var(--fg); outline: none; box-shadow: inset 2px 0 0 var(--red); }
+.libitem b { font-weight: 500; color: var(--fg); } .libitem small { color: var(--muted); font-size: .78rem; line-height: 1.35; overflow-wrap: anywhere; }
 #gl { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
 body.g3d .orb canvas { opacity: 0; }
 .board.g3 { background: transparent; border-color: rgba(238,241,243,.08); }
@@ -174,7 +179,9 @@ body.g3d .orb canvas { opacity: 0; }
 @media (max-width: 480px) {
   .icon { width: 38px; height: 38px; }
   .brand small { display: none; }
-  .chips .hide-sm { display: none; }
+  .chips .hide-sm, #libChip, #soundChip { display: none; }
+  .icon { width: 36px; height: 36px; }
+  form.type { gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { .board.fly { animation: none; } .orb { transition: none; } .boot span { animation: none; opacity: 1; } .bar i { transition: none; } .brand h1::after { animation: none; } }
 </style>
@@ -192,6 +199,7 @@ body.g3d .orb canvas { opacity: 0; }
   <header>
     <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small></div>
     <div class="chips">
+      <button class="chip" type="button" id="libChip" title="Libreria funzioni (Ctrl+K)">funzioni</button>
       <button class="chip" type="button" id="soundChip" title="Suoni per la concentrazione">suono · off</button>
       <button class="chip" type="button" id="voiceChip" title="Laboratorio voci: ascoltale e scegli">voce</button>
       <span class="chip hide-sm" id="clockChip">--:--</span>
@@ -248,6 +256,7 @@ body.g3d .orb canvas { opacity: 0; }
     <form class="type" id="typeForm" autocomplete="off">
       <button class="icon" type="button" id="logBtn" title="Conversazione, flashcard e materiali" aria-label="Conversazione, flashcard e materiali"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
       <button class="icon" type="button" id="boardBtn" title="Lavagna: schemi e riassunti" aria-label="Lavagna"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1"/><path d="M8 21h8M12 17v4M7 9h4M7 12h7"/></svg></button>
+      <button class="icon" type="button" id="libBtn" title="Libreria funzioni (Ctrl+K)" aria-label="Libreria funzioni"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
       <input id="typeInput" placeholder="comando o domanda" aria-label="Scrivi ad Aurora">
       <button class="icon scan" type="button" id="scanBtn" title="Visione: inquadra un libro, un esercizio o la lavagna" aria-label="Visione con la fotocamera"><svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3.5"/></svg></button>
       <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
@@ -273,6 +282,15 @@ body.g3d .orb canvas { opacity: 0; }
   <div id="journal"></div>
   <h2>I tuoi materiali</h2>
   <div class="mats" id="mats"></div>
+</div>
+
+<div class="sheet" id="libSheet" hidden>
+  <div class="row"><h2>Funzioni · <span id="libCount" style="color:var(--muted)">0</span></h2><button class="btn" type="button" id="libClose">Chiudi</button></div>
+  <div class="row" style="justify-content:flex-start">
+    <label style="flex:1 1 220px">Cerca <input id="libSearch" placeholder="quiz, schema, formula, inglese…" autocomplete="off"></label>
+    <label style="flex:1 1 220px">Argomento <input id="libTopic" placeholder="es. Rivoluzione francese, derivate, Dante…" autocomplete="off"></label>
+  </div>
+  <div id="libList"></div>
 </div>
 
 <div class="sheet" id="voiceSheet" hidden>
@@ -447,6 +465,18 @@ body.g3d .orb canvas { opacity: 0; }
     { name: "save_session_summary", description: "At the end of a study session (or when asked), save a short journal entry: what was covered, what went well, what to fix, and the next step. Also shows it on the board.", inputSchema: { type: "object", properties: { subject: { type: "string" }, covered: { type: "array", items: { type: "string" } }, to_fix: { type: "array", items: { type: "string" } }, next_step: { type: "string" } }, required: ["subject", "covered"] },
       execute: async ({ subject, covered, to_fix, next_step }) => { const e = { day: today(), subject: String(subject), covered: (covered || []).map(String), toFix: (to_fix || []).map(String), next: String(next_step || "") }; S.journal.push(e); save();
         await pushBoard({ type: "notes", title: T("Diario · ", "Journal · ") + e.subject, sections: [{ heading: T("Fatto oggi", "Covered"), points: e.covered }, ...(e.toFix.length ? [{ heading: T("Da sistemare", "To fix"), points: e.toFix }] : []), ...(e.next ? [{ heading: T("Prossimo passo", "Next step"), points: [e.next] }] : [])] }); return "saved"; } },
+    { name: "calculate", description: "Exact maths with math.js: arithmetic, fractions, powers, roots, trigonometry, logarithms, units (e.g. '5 km to m'), derivatives (derivative('x^2', 'x')), simplify('...'), solving linear systems via lusolve, matrices, statistics (mean, std). Use it instead of mental arithmetic whenever a number matters.", inputSchema: { type: "object", properties: { expression: { type: "string" } }, required: ["expression"] },
+      execute: async ({ expression }) => { const m = await getMath(); const r = m.evaluate(String(expression)); return { expression, result: m.format(r, { precision: 12 }) }; } },
+    { name: "show_plot", description: "Draw function graphs on the board (maths, physics, economics): up to 4 functions of x in math.js syntax (e.g. 'x^2 - 3x + 2', 'sin(x)', 'exp(-x)'), an x range, optional y range and labelled points (roots, maxima, intersections).", inputSchema: { type: "object", properties: { title: { type: "string" }, functions: { type: "array", items: { type: "object", properties: { expr: { type: "string" }, label: { type: "string" } }, required: ["expr"] } }, xmin: { type: "number" }, xmax: { type: "number" }, ymin: { type: "number" }, ymax: { type: "number" }, points: { type: "array", items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, label: { type: "string" } } } } }, required: ["title", "functions"] },
+      execute: async (a) => { const m = await getMath(); (a.functions || []).forEach((f) => m.compile(String(f.expr))); await pushBoard({ type: "plot", title: String(a.title), functions: (a.functions || []).slice(0, 4).map((f) => ({ expr: String(f.expr), label: String(f.label || "") })), xmin: a.xmin ?? -10, xmax: a.xmax ?? 10, ymin: a.ymin, ymax: a.ymax, points: a.points || [] }); return "plot shown"; } },
+    { name: "show_steps", description: "Show a worked solution on the board that the student reveals one step at a time (maths, physics, chemistry, grammar analysis, logic). Ask them to try each step before revealing it.", inputSchema: { type: "object", properties: { title: { type: "string" }, problem: { type: "string" }, steps: { type: "array", items: { type: "string" } }, answer: { type: "string" } }, required: ["title", "problem", "steps"] },
+      execute: async ({ title, problem, steps, answer }) => { await pushBoard({ type: "steps", title: String(title), problem: String(problem), steps: (steps || []).map(String), answer: String(answer || ""), shown: 0 }); return "steps shown; the student reveals them one by one"; } },
+    { name: "show_cloze", description: "Show a fill-in-the-blanks exercise on the board. Write the text with each blank as [[answer]] (alternatives with |, e.g. [[1789|millesettecentottantanove]]). The student fills and checks; the result comes back to you.", inputSchema: { type: "object", properties: { title: { type: "string" }, subject: { type: "string" }, text: { type: "string" } }, required: ["title", "text"] },
+      execute: async ({ title, subject, text }) => { if (!/\[\[[^\]]+\]\]/.test(String(text))) throw new Error("the text needs at least one [[blank]]"); await pushBoard({ type: "cloze", title: String(title), subject: String(subject || title).toLowerCase(), text: String(text) }); return "exercise shown"; } },
+    { name: "set_daily_goal", description: "Set the student's daily study goal in minutes (drives the OBIETTIVO readout).", inputSchema: { type: "object", properties: { minutes: { type: "integer" } }, required: ["minutes"] },
+      execute: ({ minutes }) => { S.settings.goal = Math.max(10, Math.min(600, Number(minutes) || 60)); save(); return `goal set to ${S.settings.goal} minutes`; } },
+    { name: "set_timer", description: "A simple countdown (not a study session): you announce the label aloud when it ends, while the page is open.", inputSchema: { type: "object", properties: { minutes: { type: "number" }, label: { type: "string" } }, required: ["minutes"] },
+      execute: ({ minutes, label }) => { const ms = Math.max(0.1, Math.min(240, Number(minutes) || 1)) * 60000; setTimeout(() => announce(T("Timer scaduto", "Timer done") + (label ? ": " + label : ".")), ms); return `timer set for ${minutes} min`; } },
     { name: "study_stats", description: "The student's progress over the last 7 days: minutes per subject, quiz accuracy, streak, flashcards.", inputSchema: { type: "object", properties: {} },
       execute: () => { const since = today(new Date(Date.now() - 7 * 86400000)); const by = {}; S.log.filter((l) => l.day >= since).forEach((l) => { const b = by[l.subject] ||= { minutes: 0, ok: 0, n: 0 }; b.minutes += l.min || 0; b.ok += l.ok || 0; b.n += l.n || 0; });
         return { subjects: Object.entries(by).map(([s, b]) => ({ subject: s, minutes: Math.round(b.minutes), quiz_accuracy: b.n ? Math.round((100 * b.ok) / b.n) + "%" : null })), streak_days: streak(), flashcards: S.cards.length, due_now: due().length }; } },
@@ -459,6 +489,7 @@ Method: establish subject, programme and exam date. Explain the core idea precis
 Study mode now: ${S.settings.mode || "standard"}${S.settings.modeLang ? " (" + S.settings.modeLang + ")" : ""}. ${{ interrogazione: "You are running an oral exam: ask one demanding question at a time, follow up on weak answers, never give the answer before they try, and close with a grade and its reasons.", feynman: "Feynman mode: the student explains, you listen, then probe the gaps with pointed questions and score clarity from 1 to 10 with the specific missing pieces.", lingua: "Language practice: converse in the target language at their level; after each of their turns, correct the most important mistake in one short line, then continue the conversation.", lampo: "Rapid review: very short questions, immediate one-line feedback, keep the pace high, mix topics.", standard: "" }[S.settings.mode || "standard"]}
 Exams: ${S.exams.length ? S.exams.map((e) => `#${e.id} ${e.subject} on ${e.date} (${daysTo(e.date)} days)${e.topics.length ? ", topics: " + e.topics.join(", ") : ""}`).join("; ") : "none registered"}. Register exams with add_exam as soon as they are mentioned; plan with show_study_plan.
 Weak spots: ${weakList().slice(0, 5).map((w) => `${w.subject}/${w.topic} x${w.count}`).join("; ") || "none yet"}. Log mistakes with log_mistake when they happen; open sessions by revisiting the top weak spot when relevant.
+Maths and science: calculate (math.js) for every number that matters, derivatives, simplification, units; show_plot for function graphs; show_steps for worked solutions revealed one step at a time; show_cloze for fill-in-the-blank drills. set_daily_goal and set_timer exist too. The student also has a library of 100+ ready-made actions; requests may come from it.
 Other tools: show_quiz for interactive multiple-choice checks on the board (results come back to you as a note in their next message); start_flashcard_review for silent self-review; read_aloud to read their materials; focus_sound for rain/brown/white noise; save_session_summary at the end of a session; set_study_mode to change mode.
 Board: use it generously. show_diagram for concept maps, process flows, causal chains and timelines; flowcharts (flowchart LR/TD with A["label"] --> B["label"]) are shown to the student as interactive 3D concept maps, so prefer them for concept maps; show_notes for structured summaries (definitions, theorems, key passages, formulas written in words or plain notation); show_table for comparisons. After drawing, say one sentence about it, don't read it out.
 Vision: the student may send photos of pages, exercises, graphs or handwritten work. Read carefully, state in one line what you see, then work: for exercises, ask them to attempt first and guide step by step; for their work, correct it rigorously.
@@ -658,6 +689,9 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       catch (e) { body.appendChild(el("p", "err", T("Questo schema non si riesce a disegnare.", "This diagram can't be drawn."))); body.appendChild(el("pre", "", item.code)); }
     } else if (item.type === "notes") {
       (item.sections || []).forEach((sec) => { body.appendChild(el("h3", "", sec.heading || "")); const ul = el("ul"); (sec.points || []).forEach((pt) => ul.appendChild(el("li", "", pt))); body.appendChild(ul); });
+    } else if (item.type === "plot") { try { await renderPlot(item, body); } catch (e) { body.appendChild(el("p", "err", T("Grafico non disponibile: ", "Plot unavailable: ") + (e.message || e))); }
+    } else if (item.type === "steps") { renderSteps(item, body);
+    } else if (item.type === "cloze") { renderCloze(item, body);
     } else if (item.type === "quiz") { renderQuiz(item, body);
     } else if (item.type === "review") { renderReview(body);
     } else if (item.type === "table") {
@@ -713,6 +747,186 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     if (scanPrompt && imgs) { ask(scanPrompt); return; }
     ask(imgs ? T(`Ti ho mandato ${imgs === 1 ? "una foto" : imgs + " foto"} dei miei appunti. Guardale e dimmi in breve di cosa parlano, poi chiedimi come vuoi aiutarmi (schema, riassunto, interrogazione, flashcard).`, `I sent you ${imgs} photo(s) of my notes. Look at them, tell me briefly what they cover, then ask how I'd like help (diagram, summary, quiz, flashcards).`)
              : T(`Ho caricato: ${added.join(", ")}. Leggilo e dimmi in breve di cosa parla, poi chiedimi come vuoi aiutarmi.`, `I uploaded: ${added.join(", ")}. Read it, tell me briefly what it covers, then ask how I'd like help.`));
+  };
+
+  // ---------------------------------------------------------------- the function library: 100+ ready-made study actions
+  // Each one is a precise request to Aurora; {t} becomes the topic typed in the palette (or the current topic).
+  const LIB = [
+    ["Capire", "Spiegazione in 3 livelli", "Spiegami {t} in tre livelli: prima in una frase, poi come a uno studente delle superiori, poi a livello universitario."],
+    ["Capire", "Mappa concettuale 3D", "Fammi una mappa concettuale di {t} con i concetti chiave e i collegamenti, da vedere in 3D."],
+    ["Capire", "Cause ed effetti", "Mostrami sulla lavagna la catena di cause ed effetti di {t}."],
+    ["Capire", "Linea del tempo", "Fammi una linea del tempo di {t} con le date fondamentali."],
+    ["Capire", "Analogia", "Spiegami {t} con un'analogia concreta e dimmi dove l'analogia non funziona."],
+    ["Capire", "Esempio reale", "Dammi tre esempi reali e attuali di {t}."],
+    ["Capire", "Perché è importante", "Perché {t} è importante? Collegalo ad altre materie e al mondo reale."],
+    ["Capire", "Errori comuni", "Quali sono gli errori e le confusioni più comuni su {t}? Correggili uno per uno."],
+    ["Capire", "Confronto", "Fai una tabella di confronto tra {t} e i concetti con cui si confonde più spesso."],
+    ["Capire", "Domande socratiche", "Guidami a capire {t} solo con domande, senza darmi la risposta, una domanda alla volta."],
+    ["Capire", "Riassunto lampo", "Riassumi {t} in cinque punti essenziali sulla lavagna."],
+    ["Capire", "Scheda completa", "Fammi una scheda completa di {t}: definizioni, concetti chiave, formule o date, esempi, collegamenti."],
+    ["Capire", "Glossario", "Fammi un glossario dei termini tecnici di {t} con definizioni precise, e salvali come flashcard."],
+    ["Capire", "Prima e dopo", "Cosa c'era prima di {t} e cosa è cambiato dopo? Fammi uno schema."],
+    ["Capire", "Punti di vista", "Presentami {t} da punti di vista diversi (autori, scuole, interpretazioni) in una tabella."],
+    ["Capire", "Il quadro generale", "Dammi il quadro generale: dove si colloca {t} nel programma e cosa devo sapere prima."],
+    ["Capire", "Spiegamelo come in un film", "Raccontami {t} come una storia, con personaggi e svolte, senza perdere il rigore."],
+    ["Memorizzare", "Flashcard automatiche", "Crea 10 flashcard essenziali su {t}."],
+    ["Memorizzare", "Mnemotecnica", "Inventa una mnemotecnica efficace per ricordare {t}."],
+    ["Memorizzare", "Acronimo", "Crea un acronimo o una frase-chiave per ricordare gli elementi di {t}."],
+    ["Memorizzare", "Palazzo della memoria", "Costruiamo un palazzo della memoria per {t}: guidami stanza per stanza."],
+    ["Memorizzare", "Ripasso flashcard", "Apri il ripasso delle flashcard."],
+    ["Memorizzare", "Ripasso a voce", "Ripassiamo a voce le flashcard in scadenza, una alla volta."],
+    ["Memorizzare", "Date e numeri", "Fammi le flashcard di tutte le date, i numeri e le formule di {t}."],
+    ["Memorizzare", "Definizioni esatte", "Dammi le definizioni da manuale di {t} e salvale come flashcard."],
+    ["Memorizzare", "Ripetizione dilazionata", "Pianifica un ripasso dilazionato di {t} per le prossime due settimane."],
+    ["Memorizzare", "Rima o filastrocca", "Fammi una rima breve e intelligente per ricordare {t}."],
+    ["Esercitarsi", "Quiz a scelta multipla", "Fammi un quiz interattivo di 8 domande su {t}."],
+    ["Esercitarsi", "Quiz difficile", "Fammi un quiz interattivo di livello alto su {t}, con distrattori insidiosi."],
+    ["Esercitarsi", "Esercizio a completamento", "Fammi un esercizio a completamento su {t}."],
+    ["Esercitarsi", "Domande aperte", "Fammi tre domande aperte da esame su {t}, una alla volta, e valuta le mie risposte."],
+    ["Esercitarsi", "Vero o falso", "Fammi un quiz interattivo vero o falso su {t} con spiegazioni."],
+    ["Esercitarsi", "Ripasso lampo", "Attiva la modalità ripasso lampo su {t}."],
+    ["Esercitarsi", "Interrogazione", "Interrogami su {t} come all'orale, con voto finale."],
+    ["Esercitarsi", "Feynman", "Attiva la modalità Feynman: ti spiego io {t} e tu trovi i buchi."],
+    ["Esercitarsi", "Esercizi graduati", "Dammi tre esercizi su {t} di difficoltà crescente, uno alla volta."],
+    ["Esercitarsi", "Correggi il mio lavoro", "Sto per mandarti una foto del mio esercizio su {t}: correggilo con rigore."],
+    ["Esercitarsi", "Trova l'errore", "Scrivimi un ragionamento su {t} con un errore nascosto: devo trovarlo io."],
+    ["Esercitarsi", "Domande da professore", "Quali domande farebbe un professore severo su {t}? Fammele una alla volta."],
+    ["Esercitarsi", "Simulazione di verifica", "Prepara una simulazione di verifica scritta su {t}: quiz interattivo di 10 domande più due domande aperte."],
+    ["Esercitarsi", "Lavora sui miei errori", "Guarda i miei punti deboli e fammi esercitare su quelli."],
+    ["Esercitarsi", "Collega i concetti", "Dammi due concetti di {t} e chiedimi di spiegare il collegamento."],
+    ["Matematica e scienze", "Risolvi passo passo", "Risolvi passo passo questo problema su {t}, mostrandomi un passaggio alla volta."],
+    ["Matematica e scienze", "Grafico di funzione", "Disegna il grafico della funzione {t} e spiegami le sue caratteristiche."],
+    ["Matematica e scienze", "Calcolo esatto", "Calcola con precisione: {t}."],
+    ["Matematica e scienze", "Formulario", "Fammi il formulario completo di {t} con il significato di ogni simbolo."],
+    ["Matematica e scienze", "Dimostrazione", "Guidami nella dimostrazione di {t}, un passaggio alla volta."],
+    ["Matematica e scienze", "Problema svolto", "Prepara un problema tipico su {t} e mostrami la soluzione passo passo."],
+    ["Matematica e scienze", "Unità di misura", "Spiegami unità di misura e ordini di grandezza in {t}, con conversioni."],
+    ["Matematica e scienze", "Esperimento", "Descrivimi un esperimento che mostra {t}: ipotesi, procedura, risultati attesi."],
+    ["Matematica e scienze", "Grafici a confronto", "Confronta sullo stesso grafico le funzioni di {t}."],
+    ["Matematica e scienze", "Verifica di un risultato", "Ho ottenuto questo risultato su {t}: verificalo e dimmi dove ho sbagliato se è sbagliato."],
+    ["Matematica e scienze", "Schema di un processo", "Fammi lo schema di flusso del processo {t}."],
+    ["Scrivere", "Scaletta del tema", "Fammi una scaletta per un tema su {t}: introduzione, argomenti, conclusione."],
+    ["Scrivere", "Tesi e argomenti", "Aiutami a costruire una tesi forte su {t} con tre argomenti e un contro-argomento."],
+    ["Scrivere", "Correggi il testo", "Ti incollo un mio testo su {t}: correggilo e spiegami gli errori principali."],
+    ["Scrivere", "Introduzione efficace", "Dammi tre possibili incipit per un testo su {t}."],
+    ["Scrivere", "Analisi del testo", "Guidami nell'analisi del testo di {t}: contenuto, stile, contesto, interpretazione."],
+    ["Scrivere", "Commento critico", "Come imposto un commento critico su {t}?"],
+    ["Scrivere", "Parafrasi", "Fai la parafrasi di {t} e spiegami le scelte."],
+    ["Scrivere", "Lessico più ricco", "Suggeriscimi un lessico più preciso e ricco per scrivere di {t}."],
+    ["Scrivere", "Valuta il mio tema", "Valuta il mio tema su {t} con una griglia: contenuto, struttura, lingua, voto."],
+    ["Lingue", "Conversazione in inglese", "Attiva la modalità lingua in inglese e parliamo di {t}."],
+    ["Lingue", "Conversazione in francese", "Attiva la modalità lingua in francese e parliamo di {t}."],
+    ["Lingue", "Conversazione in spagnolo", "Attiva la modalità lingua in spagnolo e parliamo di {t}."],
+    ["Lingue", "Conversazione in tedesco", "Attiva la modalità lingua in tedesco e parliamo di {t}."],
+    ["Lingue", "Vocaboli", "Fammi 15 flashcard di vocaboli utili su {t} nella lingua che sto studiando."],
+    ["Lingue", "Grammatica", "Spiegami la regola grammaticale {t} con esempi ed eccezioni, poi un esercizio a completamento."],
+    ["Lingue", "Traduzione guidata", "Dammi una frase da tradurre su {t}, poi correggi la mia traduzione."],
+    ["Lingue", "Verbi irregolari", "Interrogami sui verbi irregolari, uno alla volta."],
+    ["Lingue", "Pronuncia", "Leggimi ad alta voce frasi utili su {t} e spiegami la pronuncia."],
+    ["Lingue", "Simulazione d'esame orale di lingua", "Simula un esame orale di lingua su {t} e valutami."],
+    ["Pianificare", "Registra un esame", "Ho un esame su {t}: chiedimi la data e gli argomenti e registralo."],
+    ["Pianificare", "Piano fino all'esame", "Prepara il piano di studio giorno per giorno fino al mio prossimo esame."],
+    ["Pianificare", "Piano della settimana", "Organizzami la settimana di studio con blocchi realistici."],
+    ["Pianificare", "Piano di oggi", "Cosa conviene studiare oggi? Decidi in base a esami, punti deboli e flashcard in scadenza."],
+    ["Pianificare", "Priorità", "Ho troppe cose da studiare: aiutami a mettere le priorità."],
+    ["Pianificare", "Pomodoro 25", "Avvia un pomodoro di 25 minuti su {t}."],
+    ["Pianificare", "Pomodoro 50", "Avvia una sessione di 50 minuti su {t} con 10 di pausa."],
+    ["Pianificare", "Obiettivo giornaliero", "Imposta il mio obiettivo giornaliero di studio a 90 minuti."],
+    ["Pianificare", "Timer", "Imposta un timer di 10 minuti per {t}."],
+    ["Pianificare", "Come sto andando", "Come sto andando? Analizza i miei progressi e dimmi cosa migliorare."],
+    ["Pianificare", "Ripasso pre-esame", "Domani ho l'esame: preparami un ripasso finale intelligente."],
+    ["Pianificare", "Notte prima dell'esame", "È la sera prima dell'esame: cosa ripasso e come mi preparo?"],
+    ["Organizzare", "Riassunto della sessione", "Salva il riassunto di questa sessione nel diario."],
+    ["Organizzare", "Leggi i miei appunti", "Leggimi ad alta voce i miei appunti, iniziando dal primo materiale."],
+    ["Organizzare", "Riassumi un materiale", "Riassumi il mio ultimo materiale caricato sulla lavagna."],
+    ["Organizzare", "Quiz dai miei appunti", "Fammi un quiz interattivo basato sul mio ultimo materiale caricato."],
+    ["Organizzare", "Flashcard dai miei appunti", "Crea flashcard dal mio ultimo materiale caricato."],
+    ["Organizzare", "Schema dai miei appunti", "Fammi la mappa concettuale del mio ultimo materiale caricato."],
+    ["Organizzare", "Cosa so di me", "Cosa ricordi di me, dei miei esami e del mio modo di studiare?"],
+    ["Organizzare", "Punti deboli", "Quali sono i miei punti deboli e come li sistemiamo?"],
+    ["Metodo", "Metodo di studio", "Analizza come studio e suggeriscimi un metodo più efficace."],
+    ["Metodo", "Leggere un capitolo", "Insegnami a studiare un capitolo di {t} con il metodo SQ3R."],
+    ["Metodo", "Prendere appunti", "Insegnami il metodo Cornell per prendere appunti su {t}."],
+    ["Metodo", "Concentrazione", "Non riesco a concentrarmi: proponimi una strategia concreta per adesso."],
+    ["Metodo", "Procrastinazione", "Sto rimandando lo studio di {t}: aiutami a cominciare in due minuti."],
+    ["Metodo", "Gestire l'ansia d'esame", "Ho ansia per l'esame: dammi tecniche pratiche per gestirla."],
+    ["Metodo", "Studio attivo", "Trasforma il mio studio passivo di {t} in studio attivo, con attività concrete."],
+    ["Benessere", "Pausa intelligente", "È ora di una pausa: suggeriscimi una pausa di 5 minuti che mi ricarichi."],
+    ["Benessere", "Pioggia", "Metti il suono della pioggia."],
+    ["Benessere", "Rumore marrone", "Metti il rumore marrone per concentrarmi."],
+    ["Benessere", "Silenzio", "Spegni i suoni."],
+    ["Benessere", "Respirazione", "Guidami in un esercizio di respirazione di due minuti prima di studiare."],
+    ["Benessere", "Motivazione", "Ricordami perché sto studiando {t}, con concretezza e senza retorica."],
+    ["Modalità", "Interrogazione", "Attiva la modalità interrogazione."],
+    ["Modalità", "Feynman", "Attiva la modalità Feynman."],
+    ["Modalità", "Lingua", "Attiva la modalità lingua."],
+    ["Modalità", "Lampo", "Attiva la modalità ripasso lampo."],
+    ["Modalità", "Standard", "Torna alla modalità standard."],
+  ];
+  const renderLib = () => {
+    const q = $("libSearch").value.trim().toLowerCase(); const box = $("libList"); box.textContent = "";
+    const cats = [...new Set(LIB.map((x) => x[0]))]; let shown = 0;
+    cats.forEach((cat) => {
+      const items = LIB.filter((x) => x[0] === cat && (!q || (x[1] + " " + x[2] + " " + cat).toLowerCase().includes(q))); if (!items.length) return;
+      const sec = el("section", "libcat"); sec.appendChild(el("h3", "", `${cat} · ${items.length}`)); const grid = el("div", "libgrid");
+      items.forEach(([, name, prompt]) => { const b = el("button", "libitem"); b.type = "button"; b.append(el("b", "", name), el("small", "", prompt.replace("{t}", "…"))); b.onclick = () => runLib(prompt); grid.appendChild(b); shown++; });
+      sec.appendChild(grid); box.appendChild(sec);
+    });
+    $("libCount").textContent = `${shown} ${T("funzioni", "functions")}`;
+  };
+  const runLib = (prompt) => {
+    const topic = $("libTopic").value.trim() || app.lastTopic || T("l'argomento che stiamo studiando", "the topic we are studying");
+    if ($("libTopic").value.trim()) app.lastTopic = $("libTopic").value.trim();
+    $("libSheet").hidden = true; ask(prompt.replace(/\{t\}/g, topic));
+  };
+  const openLib = () => { $("libSheet").hidden = false; renderLib(); setTimeout(() => $("libSearch").focus(), 50); };
+  $("libBtn").onclick = openLib; $("libClose").onclick = () => { $("libSheet").hidden = true; };
+  $("libSearch").addEventListener("input", renderLib);
+  document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("libSheet").hidden ? openLib() : ($("libSheet").hidden = true); } if (e.key === "Escape") document.querySelectorAll(".sheet").forEach((x) => { x.hidden = true; }); });
+
+  // ---------------------------------------------------------------- maths: exact calculator, function plots, step-by-step, cloze
+  let mathReady = null;
+  const getMath = () => (mathReady ||= loadScript("https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.11.0/math.min.js").then(() => window.math));
+  const renderPlot = async (item, body) => {
+    const m = await getMath(); const W = 900, H = 560; const c = el("canvas"); c.width = W; c.height = H; c.style.cssText = "width:100%;max-width:900px;display:block;margin:0 auto;aspect-ratio:900/560;height:auto";
+    const x = c.getContext("2d"); const x0 = Number(item.xmin ?? -10), x1 = Number(item.xmax ?? 10);
+    const fns = item.functions.map((f) => { try { const code = m.compile(f.expr); return { ...f, f: (v) => { const y = code.evaluate({ x: v }); return typeof y === "number" ? y : NaN; } }; } catch (e) { return { ...f, err: String(e.message || e) }; } });
+    let ys = []; fns.forEach((f) => { if (!f.f) return; for (let i = 0; i <= 400; i++) { const y = f.f(x0 + (x1 - x0) * i / 400); if (isFinite(y)) ys.push(y); } });
+    ys.sort((a, b) => a - b); let y0 = item.ymin ?? (ys.length ? ys[Math.floor(ys.length * 0.02)] : -10), y1 = item.ymax ?? (ys.length ? ys[Math.floor(ys.length * 0.98)] : 10); if (y1 - y0 < 1e-9) { y0 -= 1; y1 += 1; } const padY = (y1 - y0) * 0.08; y0 -= padY; y1 += padY;
+    const X = (v) => 50 + (v - x0) / (x1 - x0) * (W - 70), Y = (v) => H - 40 - (v - y0) / (y1 - y0) * (H - 60);
+    x.fillStyle = "#07080a"; x.fillRect(0, 0, W, H); x.font = '14px "IBM Plex Mono", monospace'; x.fillStyle = "rgba(238,241,243,.5)";
+    const step = (a, b) => { const r = (b - a) / 8, p = Math.pow(10, Math.floor(Math.log10(r))); return [1, 2, 5, 10].map((k) => k * p).find((s) => s >= r) || r; };
+    const sx = step(x0, x1), sy = step(y0, y1);
+    x.strokeStyle = "rgba(238,241,243,.07)"; x.lineWidth = 1;
+    for (let v = Math.ceil(x0 / sx) * sx; v <= x1; v += sx) { x.beginPath(); x.moveTo(X(v), 20); x.lineTo(X(v), H - 40); x.stroke(); x.fillText(+v.toFixed(6) + "", X(v) - 8, H - 20); }
+    for (let v = Math.ceil(y0 / sy) * sy; v <= y1; v += sy) { x.beginPath(); x.moveTo(50, Y(v)); x.lineTo(W - 20, Y(v)); x.stroke(); x.fillText(+v.toFixed(6) + "", 4, Y(v) + 4); }
+    x.strokeStyle = "rgba(238,241,243,.45)"; if (x0 < 0 && x1 > 0) { x.beginPath(); x.moveTo(X(0), 20); x.lineTo(X(0), H - 40); x.stroke(); } if (y0 < 0 && y1 > 0) { x.beginPath(); x.moveTo(50, Y(0)); x.lineTo(W - 20, Y(0)); x.stroke(); }
+    const cols = ["#ff3b2f", "#eef1f3", "#5ef0b4", "#ffb14a"]; let legendY = 30;
+    fns.forEach((f, i) => { const col = cols[i % cols.length]; x.fillStyle = col; x.fillText(`${f.label || "f" + (i + 1)}(x) = ${f.expr}${f.err ? "  [" + f.err + "]" : ""}`, 64, legendY); legendY += 20; if (!f.f) return;
+      x.strokeStyle = col; x.lineWidth = 2.2; x.beginPath(); let pen = false, prev = null;
+      for (let k = 0; k <= 900; k++) { const v = x0 + (x1 - x0) * k / 900, y = f.f(v); if (!isFinite(y) || (prev != null && Math.abs(Y(y) - Y(prev)) > H)) { pen = false; prev = null; continue; } if (!pen) { x.moveTo(X(v), Y(y)); pen = true; } else x.lineTo(X(v), Y(y)); prev = y; }
+      x.stroke(); });
+    (item.points || []).forEach((p) => { x.fillStyle = "#ff3b2f"; x.beginPath(); x.arc(X(p.x), Y(p.y), 5, 0, Math.PI * 2); x.fill(); x.fillStyle = "#eef1f3"; x.fillText(p.label || `(${p.x}, ${p.y})`, X(p.x) + 8, Y(p.y) - 8); });
+    body.appendChild(c);
+  };
+  const renderSteps = (item, body) => {
+    const box = el("div", "qz"); box.appendChild(el("p", "", item.problem)); const shown = item.shown || (item.shown = 0);
+    item.steps.slice(0, shown).forEach((st, i) => { const d = el("div", "q"); d.append(el("div", "n", `${T("passo", "step")} ${i + 1}`), el("p", "", st)); box.appendChild(d); });
+    if (shown < item.steps.length) { const b = el("button", "btn primary", T(`Mostra il passo ${shown + 1} di ${item.steps.length}`, `Show step ${shown + 1} of ${item.steps.length}`)); b.type = "button"; b.onclick = () => { item.shown = shown + 1; save(); $("bBody").textContent = ""; renderSteps(item, $("bBody")); }; box.appendChild(b); }
+    else if (item.answer) box.appendChild(el("div", "score", T("risultato · ", "result · ") + item.answer));
+    body.appendChild(box);
+  };
+  const renderCloze = (item, body) => {
+    const box = el("div", "qz"); const p = el("p", ""); p.style.lineHeight = "2.1"; const inputs = [];
+    String(item.text).split(/(\[\[[^\]]+\]\])/).forEach((part) => { const m = /^\[\[([^\]]+)\]\]$/.exec(part); if (!m) { p.appendChild(document.createTextNode(part)); return; }
+      const inp = el("input"); inp.type = "text"; inp.autocomplete = "off"; inp.style.cssText = "font:inherit;width:" + Math.max(5, m[1].length + 2) + "ch;background:rgba(238,241,243,.05);color:var(--fg);border:0;border-bottom:1px solid var(--line-strong);padding:2px 4px;margin:0 2px"; inp.dataset.answer = m[1]; inputs.push(inp); p.appendChild(inp); });
+    box.appendChild(p); const res = el("div", "score");
+    const b = el("button", "btn primary", T("Verifica", "Check")); b.type = "button";
+    b.onclick = () => { let ok = 0; const norm = (v) => v.trim().toLowerCase().replace(/\s+/g, " ");
+      inputs.forEach((i) => { const alts = i.dataset.answer.split("|").map(norm); const right = alts.includes(norm(i.value)); i.style.borderBottomColor = right ? "var(--listen)" : "var(--bad)"; if (right) ok++; else { i.title = alts[0]; S.mistakes.push({ subject: item.subject || "generale", topic: alts[0], note: T("esercizio a completamento", "cloze exercise"), day: today() }); } });
+      res.textContent = T(`corrette · ${ok}/${inputs.length} · passa sopra le caselle rosse per la soluzione`, `correct · ${ok}/${inputs.length} · hover red boxes for the answer`);
+      S.log.push({ day: today(), kind: "quiz", subject: item.subject || "generale", min: inputs.length, ok, n: inputs.length }); app.quizNote = `[Cloze "${item.title}" checked: ${ok}/${inputs.length}.]`; save(); };
+    box.append(b, res); body.appendChild(box);
   };
 
   // ---------------------------------------------------------------- the brain (Claude, through this page)
@@ -813,6 +1027,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   $("reviewBtn").onclick = () => { openSheet("logSheet", false); openReview(""); };
   $("ankiBtn").onclick = () => S.cards.length ? exportFile("aurora-flashcard-anki.csv", ankiCsv(), "text/csv") : ($("line").textContent = T("Nessuna flashcard da esportare.", "No flashcards to export."));
   $("journalBtn").onclick = () => S.journal.length ? exportFile("aurora-diario.md", journalMd(), "text/markdown") : ($("line").textContent = T("Il diario è ancora vuoto.", "The journal is empty."));
+  $("libChip").onclick = () => openLib();
   $("soundChip").onclick = () => { const order = ["off", "pioggia", "marrone", "bianco"]; setSound(order[(order.indexOf(S.settings.sound || "off") + 1) % order.length]); };
   $("newChat").onclick = () => { history = []; renderLog(); $("line").textContent = T("Nuova sessione. Materia e obiettivo?", "Fresh start. What are we studying?"); };
   $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setLevel").value = S.settings.level || "superiori"; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); openSheet("setSheet", true); };
@@ -1148,7 +1363,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     const total = S.cards.length, d7 = today(new Date(Date.now() - 7 * 86400000));
     const q = S.log.filter((l) => l.day >= d7 && l.n); const ok = q.reduce((a, l) => a + (l.ok || 0), 0), n = q.reduce((a, l) => a + (l.n || 0), 0);
     const mins = S.log.filter((l) => l.day === today() && l.kind !== "chat").reduce((a, l) => a + (l.min || 0), 0);
-    app.hud = [["FOCUS", Math.round(pct)], ["MEMORIA", total ? Math.round((100 * (total - due().length)) / total) : 0], ["QUIZ", n ? Math.round((100 * ok) / n) : 0], ["OBIETTIVO", Math.min(100, Math.round((mins / 60) * 100))]];
+    app.hud = [["FOCUS", Math.round(pct)], ["MEMORIA", total ? Math.round((100 * (total - due().length)) / total) : 0], ["QUIZ", n ? Math.round((100 * ok) / n) : 0], ["OBIETTIVO", Math.min(100, Math.round((mins / (S.settings.goal || 60)) * 100))]];
     app.mode = f && Date.now() < f.end ? "focus" : f ? T("pausa", "break") : app.lastTool === "grade_flashcard" || app.lastTool === "record_quiz" ? "quiz" : !$("board").hidden ? T("lavagna", "board") : "standard";
     const ex = nextExam(); const dx = ex ? daysTo(ex.date) : null;
     $("pExam").textContent = ex ? (dx === 0 ? T("oggi", "today") : `${dx} ${T(dx === 1 ? "giorno" : "giorni", dx === 1 ? "day" : "days")}`) : "—"; $("pExam").classList.toggle("warn", !!ex && dx <= 3);
