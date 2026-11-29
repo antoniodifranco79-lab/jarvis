@@ -115,6 +115,13 @@ a.btn { text-decoration: none; display: inline-block; }
 .turn.sys { border: 0; font-family: var(--font-mono); font-size: .72rem; color: var(--muted); justify-self: center; }
 .deck { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .mats { display: grid; gap: 6px; }
+.voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.vcard { border: 1px solid var(--line); background: var(--panel); padding: 10px 12px; display: grid; gap: 6px; min-width: 0; }
+.vcard.on { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+.vcard b { font-family: var(--font-body); font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
+.vcard small { color: var(--muted); font-size: .85rem; }
+.vcard .tag { font-family: var(--font-mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--red); }
+.vcard .row { justify-content: flex-start; }
 @media (max-width: 860px) {
   .main { grid-template-columns: minmax(0, 1fr); }
   .panel { display: none; }
@@ -142,7 +149,7 @@ a.btn { text-decoration: none; display: inline-block; }
   <header>
     <div class="brand"><h1>A.U.R.O.R.A.</h1><small id="sub">assistente di studio</small></div>
     <div class="chips">
-      <button class="chip" type="button" id="voiceChip" title="Cambia voce (la fa sentire subito)">voce</button>
+      <button class="chip" type="button" id="voiceChip" title="Laboratorio voci: ascoltale e scegli">voce</button>
       <span class="chip hide-sm" id="clockChip">--:--</span>
     </div>
   </header>
@@ -211,6 +218,12 @@ a.btn { text-decoration: none; display: inline-block; }
   <div id="decks"></div>
   <h2>I tuoi materiali</h2>
   <div class="mats" id="mats"></div>
+</div>
+
+<div class="sheet" id="voiceSheet" hidden>
+  <div class="row"><h2>Laboratorio voci</h2><button class="btn" type="button" id="closeVoices">Chiudi</button></div>
+  <p style="margin:0;color:var(--muted)">Ascoltale e scegli. Le voci di Claude sono le più naturali, ma dopo ogni risposta devi toccare il nucleo per parlare. Quelle del dispositivo funzionano a mani libere.</p>
+  <div class="voices" id="voiceList"></div>
 </div>
 
 <div class="sheet" id="setSheet" hidden>
@@ -291,7 +304,7 @@ a.btn { text-decoration: none; display: inline-block; }
     $("sMats").textContent = `${S.materials.length} ${T("materiali", "materials")}`;
     $("pArchive").textContent = `${S.materials.length} ${T("materiali", "materials")} · ${S.board.length} ${T("schemi", "boards")}`;
     $("sub").textContent = S.name ? T(`assistente di studio · ${S.name}`, `study assistant · ${S.name}`) : T("assistente di studio", "study assistant");
-    try { const v = voiceName(); $("pVoice").textContent = v; $("voiceChip").textContent = T("voce · ", "voice · ") + v.replace(/^(Microsoft|Google|Apple)\s+/i, "").split(/[\s(-]/)[0].slice(0, 12); } catch {}
+    try { const v = voiceName(); $("pVoice").textContent = v; $("voiceChip").textContent = T("voce · ", "voice · ") + v.replace(/^(Microsoft|Google|Apple|Claude)\s+/i, "").split(/[\s(-]/)[0].slice(0, 12); } catch {}
     $("pCore").textContent = `Claude · ${S.settings.power === "max" ? T("massima potenza", "maximum power") : T("rapido", "fast")}`;
   };
   const setState = (s, label) => {
@@ -391,6 +404,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     pendingLines++; setState("speaking");
     const done = () => { pendingLines--; if (pendingLines <= 0) { pendingLines = 0; afterSpeaking(); } };
     if (engine() === "claude") {
+      if (dictActive) app.dict.stop().catch(() => {});
       const line = { text, voice: S.settings.voice, rate: Number(S.settings.rate), language: S.settings.lang };
       (app.tts.add ? app.tts.add([line]) : app.tts.speak(text, line)).then(done, (e) => { if (e && (e.code === "unavailable" || e.code === "not_granted")) app.tts = null; done(); });
       return;
@@ -421,7 +435,8 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const afterSpeaking = () => {
     muteUntil = Date.now() + 700; // let the room go quiet: never answer her own echo
     if (app.state === "speaking") setState(dictActive ? "listening" : "idle");
-    if (!dictActive && S.settings.auto && app.auto && !app.busy) startListening(false);
+    // hands-free voices keep the mic open; with a Claude voice we try to reopen it (the browser may ask for a tap)
+    if (!dictActive && app.auto && !app.busy && (S.settings.auto || engine() === "claude")) startListening(false);
   };
   const announce = (text) => { $("line").textContent = text; speakLine(text); };
 
@@ -590,7 +605,39 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   $("attachBtn").onclick = () => $("fileInput").click();
   $("scanBtn").onclick = () => $("camInput").click();
   $("camInput").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; if (!files.length) return; setState("tool", T("analisi visiva…", "visual analysis…")); addFiles(files, T("Ho inquadrato questo con la fotocamera. Dimmi in una riga cosa vedi, poi aiutami a studiarlo.", "I pointed the camera at this. Tell me in one line what you see, then help me study it.")); };
-  $("voiceChip").onclick = () => { const v = changeVoice(); render(); app.auto = false; speakLine(T(`Ciao${S.name ? " " + S.name : ""}, ora parlo così. Ti piace?`, `Hi${S.name ? " " + S.name : ""}, this is how I sound now. Like it?`)); $("line").textContent = T("Voce: ", "Voice: ") + v; };
+  // ---------------------------------------------------------------- voice lab: hear every voice, pick one
+  const sampleLine = () => T(`Ciao${S.name ? " " + S.name : ""}, sono Aurora. Oggi studiamo insieme: ti spiego, ti interrogo e ti tengo compagnia.`, `Hi${S.name ? " " + S.name : ""}, I'm Aurora. Let's study together today.`);
+  const audition = async (opt) => {
+    hush(); if (dictActive) { app.auto = false; try { await app.dict.stop(); } catch {} }
+    if (opt.kind === "claude") {
+      if (!app.tts) { $("line").textContent = T("Le voci di Claude qui non sono disponibili (succede nelle app per telefono e in Safari).", "Claude's voices aren't available here."); return; }
+      try { await app.tts.speak(sampleLine(), { voice: opt.id, rate: Number(S.settings.rate), language: S.settings.lang }); } catch {}
+    } else {
+      const v = (synth ? synth.getVoices() : []).find((x) => x.voiceURI === opt.id); if (!v) return;
+      const u = new SpeechSynthesisUtterance(sampleLine()); u.voice = v; u.lang = v.lang; u.rate = Number(S.settings.rate); synth.speak(u);
+    }
+  };
+  const chooseVoice = (opt) => {
+    if (opt.kind === "claude") { S.settings.voice = opt.id; S.settings.auto = false; }
+    else { S.settings.voice = "device"; S.settings.deviceVoice = opt.id; S.settings.auto = true; lockedVoice = null; }
+    save(); renderVoices();
+    $("line").textContent = T("Voce scelta: ", "Voice: ") + voiceName() + (opt.kind === "claude" ? T(" · tocca il nucleo per rispondere", " · tap the core to answer") : T(" · mani libere", " · hands-free"));
+  };
+  const renderVoices = () => {
+    const box = $("voiceList"); box.textContent = "";
+    const opts = [];
+    if (app.tts) CLAUDE_VOICES.forEach((id) => opts.push({ kind: "claude", id, name: CLAUDE_NAMES[id], note: T("Claude · la più naturale · tocchi per rispondere", "Claude · most natural · tap to answer") }));
+    voicesFor().filter((v) => !MALE.test(v.name)).slice(0, 8).forEach((v) => opts.push({ kind: "device", id: v.voiceURI, name: v.name.replace(/^(Microsoft|Google|Apple)\s+/i, ""), note: (v.localService ? T("dispositivo · stabile", "device · steady") : T("dispositivo · online, può saltare", "device · online, may drop")) + T(" · mani libere", " · hands-free") }));
+    if (!opts.length) { box.appendChild(el("p", "turn sys", T("Nessuna voce trovata su questo dispositivo.", "No voices found on this device."))); return; }
+    opts.forEach((o) => {
+      const on = o.kind === "claude" ? engine() === "claude" && S.settings.voice === o.id : engine() === "device" && (deviceVoice() || {}).voiceURI === o.id;
+      const card = el("div", "vcard" + (on ? " on" : "")); card.append(el("span", "tag", on ? T("in uso", "in use") : o.kind === "claude" ? "claude" : T("dispositivo", "device")), el("b", "", o.name), el("small", "", o.note));
+      const row = el("div", "row"); const play = el("button", "btn", T("Ascolta", "Listen")); play.type = "button"; play.onclick = () => audition(o);
+      const pick = el("button", "btn primary", T("Scegli", "Choose")); pick.type = "button"; pick.onclick = () => chooseVoice(o); row.append(play, pick); card.appendChild(row); box.appendChild(card);
+    });
+  };
+  $("voiceChip").onclick = () => { renderVoices(); $("voiceSheet").hidden = false; };
+  $("closeVoices").onclick = () => { hush(); $("voiceSheet").hidden = true; };
   $("fileInput").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; if (files.length) addFiles(files); };
   document.addEventListener("paste", (e) => { const files = [...(e.clipboardData && e.clipboardData.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
   $("typeForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("typeInput").value; $("typeInput").value = ""; ask(v); });
