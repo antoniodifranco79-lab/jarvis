@@ -21,14 +21,14 @@ body {
   background: radial-gradient(900px 700px at 50% 40%, var(--bg-2), var(--bg) 72%); background-color: var(--bg);
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
-.app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding-block: 12px; max-width: 980px; margin: 0 auto; gap: 6px; }
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding-block: 12px; max-width: 980px; margin: 0 auto; gap: 6px; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .brand { display: flex; flex-direction: column; min-width: 0; }
 .brand h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.5rem; letter-spacing: .01em; }
 .brand small { font-family: var(--font-mono); font-size: .68rem; color: var(--muted); letter-spacing: .05em; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .chip { font-family: var(--font-mono); font-size: .68rem; letter-spacing: .06em; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: var(--accent-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; min-height: 0; }
+.stage { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; min-height: 0; }
 .orb { width: min(74vw, 50vh, 420px); max-width: 100%; aspect-ratio: 1; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
 .orb:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
 .orb canvas { width: 100%; height: 100%; display: block; }
@@ -38,9 +38,9 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .state[data-s="tool"] { color: var(--amber); }
 .line { font-family: var(--font-display); font-size: clamp(1.05rem, 2.8vw, 1.4rem); line-height: 1.42; min-height: 2.9em; max-height: 8.6em; overflow-y: auto; overflow-wrap: anywhere; text-wrap: pretty; }
 .heard { font-size: .9rem; color: var(--muted); min-height: 1.4em; overflow-wrap: anywhere; }
-footer { display: grid; gap: 8px; }
+footer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 form.type { display: flex; gap: 8px; }
-form.type input { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; }
+form.type input { flex: 1; min-width: 0; width: 0; font: inherit; color: var(--fg); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; }
 form.type input:focus { outline: none; border-color: var(--accent); }
 form.type input::placeholder { color: var(--muted); }
 .icon { width: 42px; height: 42px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--accent-soft); color: var(--fg); display: grid; place-items: center; cursor: pointer; }
@@ -61,6 +61,33 @@ form.type input::placeholder { color: var(--muted); }
 .turn.ai { background: rgba(255,255,255,.04); justify-self: start; max-width: 88%; }
 .turn.sys { border: 0; font-family: var(--font-mono); font-size: .72rem; color: var(--muted); justify-self: center; }
 .deck { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.stage.compact { grid-template-rows: minmax(0, 1fr) auto auto; gap: 8px; }
+.stage.compact .orb { width: 84px; }
+.board { width: 100%; min-height: 0; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.board-head h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; text-wrap: balance; min-width: 0; }
+.board-head .tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.board-head .btn { padding: 6px 12px; font-size: .8rem; }
+.board-body { overflow: auto; padding: 16px; min-width: 0; }
+.board-body svg { max-width: 100% !important; height: auto; display: block; margin: 0 auto; }
+.board-body h3 { margin: 14px 0 6px; font-family: var(--font-display); font-weight: 600; font-size: 1rem; color: var(--accent); }
+.board-body h3:first-child { margin-top: 0; }
+.board-body ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.board-body .tbl { overflow-x: auto; }
+.board-body table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.board-body th, .board-body td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.board-body th { background: var(--accent-soft); font-weight: 600; }
+.board-body .err { color: var(--bad); font-family: var(--font-mono); font-size: .8rem; }
+.board-body pre { white-space: pre-wrap; font-family: var(--font-mono); font-size: .8rem; color: var(--muted); }
+.mats { display: grid; gap: 6px; }
+@media (max-width: 480px) {
+  .icon { width: 38px; height: 38px; }
+  form.type { gap: 6px; }
+  form.type input { padding: 9px 12px; }
+  .chips { flex-direction: column; align-items: flex-end; }
+  .board-head { padding: 8px 10px; }
+  .board-head .btn { padding: 5px 10px; }
+}
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
 </style>
 
@@ -73,11 +100,19 @@ form.type input::placeholder { color: var(--muted); }
     </div>
   </header>
 
-  <section class="stage">
+  <section class="stage" id="stage">
+    <article class="board" id="board" hidden aria-label="Lavagna">
+      <div class="board-head"><h2 id="bTitle"></h2><div class="tools">
+        <button class="btn" type="button" id="bPrev" aria-label="Precedente">‹</button>
+        <button class="btn" type="button" id="bNext" aria-label="Successivo">›</button>
+        <button class="btn" type="button" id="bSave">Salva</button>
+        <button class="btn" type="button" id="bClose">Chiudi</button></div></div>
+      <div class="board-body" id="bBody"></div>
+    </article>
     <button class="orb" id="orb" type="button" aria-label="Tocca per parlare con Aurora"><canvas id="cv" width="640" height="640"></canvas></button>
     <div class="status" aria-live="polite">
       <div class="state" id="state" data-s="idle">tocca la sfera e parlami</div>
-      <div class="line" id="line">Ciao, sono Aurora. Toccami, dimmi cosa studi e ti aiuto: spiego, ti interrogo, creo flashcard e ti tengo il tempo.</div>
+      <div class="line" id="line">Ciao, sono Aurora. Toccami e dimmi cosa studi: spiego, ti interrogo, faccio schemi e riassunti, creo flashcard e ti tengo il tempo. Con la graffetta mi mandi i tuoi appunti.</div>
       <div class="heard" id="heard"></div>
     </div>
   </section>
@@ -85,7 +120,10 @@ form.type input::placeholder { color: var(--muted); }
   <footer>
     <form class="type" id="typeForm" autocomplete="off">
       <button class="icon" type="button" id="logBtn" title="Conversazione e flashcard" aria-label="Conversazione e flashcard"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+      <button class="icon" type="button" id="boardBtn" title="Lavagna: schemi e riassunti" aria-label="Lavagna"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 9h4M7 12h7"/></svg></button>
       <input id="typeInput" placeholder="Oppure scrivi qui…" aria-label="Scrivi ad Aurora">
+      <button class="icon" type="button" id="attachBtn" title="Carica appunti: foto, PDF, testo" aria-label="Carica appunti"><svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg></button>
+      <input type="file" id="fileInput" accept="image/*,.pdf,.txt,.md,.csv" multiple hidden>
       <button class="icon" type="button" id="setBtn" title="Impostazioni" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     </form>
     <div class="hint" id="hint">tocca una volta e parla liberamente · tocca mentre parla per interromperla</div>
@@ -97,6 +135,8 @@ form.type input::placeholder { color: var(--muted); }
   <div class="log" id="log"></div>
   <h2>Flashcard</h2>
   <div id="decks"></div>
+  <h2>I tuoi materiali</h2>
+  <div class="mats" id="mats"></div>
 </div>
 
 <div class="sheet" id="setSheet" hidden>
@@ -104,13 +144,14 @@ form.type input::placeholder { color: var(--muted); }
   <label>Il tuo nome <input id="setName" placeholder="per esempio Antonio"></label>
   <label>Voce
     <select id="setVoice">
-      <option value="airy">Aria · leggera e morbida</option>
-      <option value="buttery">Velluto · calda e piena</option>
-      <option value="rounded">Rotonda · dolce</option>
-      <option value="glassy">Cristallo · limpida</option>
-      <option value="device">Voce femminile del dispositivo (in Edge: Isabella, naturale)</option>
+      <option value="device">Voce del dispositivo · funziona a mani libere</option>
+      <option value="airy">Claude · Aria (solo senza mani libere)</option>
+      <option value="buttery">Claude · Velluto (solo senza mani libere)</option>
+      <option value="rounded">Claude · Rotonda (solo senza mani libere)</option>
+      <option value="glassy">Claude · Cristallo (solo senza mani libere)</option>
     </select>
   </label>
+  <label id="devVoiceRow">Voce del dispositivo <select id="setDevVoice"></select></label>
   <label>Velocità <input id="setRate" type="range" min="0.8" max="1.15" step="0.05" value="0.95"></label>
   <label>Lingua <select id="setLang"><option value="it">Italiano</option><option value="en">English</option></select></label>
   <label>Potenza
@@ -126,7 +167,7 @@ form.type input::placeholder { color: var(--muted); }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], settings: { voice: "airy", rate: 0.95, lang: "it", auto: true, power: "max" } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], settings: { voice: "device", deviceVoice: "", rate: 0.95, lang: "it", auto: true, power: "max" } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -134,7 +175,7 @@ form.type input::placeholder { color: var(--muted); }
   const save = () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      S.log = S.log.slice(-400); S.facts = S.facts.slice(-60);
+      S.log = S.log.slice(-400); S.facts = S.facts.slice(-60); S.board = S.board.slice(-40); S.materials = S.materials.slice(-30).map((m) => ({ ...m, text: String(m.text || "").slice(0, 25000) }));
       local.set(S);
       if (docRef) docRef.set({ json: JSON.stringify(S) }).catch(() => {});
     }, 600);
@@ -149,7 +190,7 @@ form.type input::placeholder { color: var(--muted); }
       const [dbNs, user] = await Promise.all([claude.use("db"), claude.use("user")]);
       const uid = user ? await user.id() : null;
       if (!dbNs || !uid) return;
-      db = dbNs; docRef = db.doc(`data/users/${uid}/aurora/state`);
+      db = dbNs; docRef = db.doc(`data/users/${uid}/state`);
       const snap = await docRef.get();
       if (snap.exists) { const d = snap.data(); if (d && d.json) { S = Object.assign(blank(), JSON.parse(d.json)); loaded(); } render(); }
       else if (cached) docRef.set({ json: JSON.stringify(S) }).catch(() => {});
@@ -212,6 +253,16 @@ form.type input::placeholder { color: var(--muted); }
       } },
     { name: "record_quiz", description: "Save the score of a quiz you just ran.", inputSchema: { type: "object", properties: { subject: { type: "string" }, correct: { type: "integer" }, total: { type: "integer" } }, required: ["subject", "correct", "total"] },
       execute: ({ subject, correct, total }) => { S.log.push({ day: today(), kind: "quiz", subject: String(subject).toLowerCase(), min: Number(total), ok: Number(correct), n: Number(total) }); save(); return "saved"; } },
+    { name: "show_diagram", description: "Draw a diagram on the board: concept map, mind map, flowchart, timeline, hierarchy, cause-effect, cycle. Use Mermaid syntax: prefer `flowchart TD` or `flowchart LR` with short labels in double quotes, e.g. A[\"Fotosintesi\"] --> B[\"Luce\"]; `mindmap` for mind maps; `timeline` for dates. At most ~25 nodes, labels in the student's language. If it fails to render you get the error: fix the syntax and call again. After drawing, say one short sentence about it instead of reading it out.", inputSchema: { type: "object", properties: { title: { type: "string" }, mermaid: { type: "string" } }, required: ["title", "mermaid"] },
+      execute: async ({ title, mermaid }) => { const code = String(mermaid).replace(/^```(?:mermaid)?\s*|```\s*$/g, "").trim(); try { await renderDiagram(code); } catch (e) { throw new Error("Mermaid syntax error: " + String(e && e.message || e).slice(0, 300)); } await pushBoard({ type: "diagram", title: String(title), code }); return "shown on the board"; } },
+    { name: "show_notes", description: "Show a structured summary on the board (riassunto, scheda, key points, formulas in words, definitions, a study plan by days). Use it whenever a written summary helps more than speech. Speak only a one-line overview afterwards.", inputSchema: { type: "object", properties: { title: { type: "string" }, sections: { type: "array", items: { type: "object", properties: { heading: { type: "string" }, points: { type: "array", items: { type: "string" } } }, required: ["heading", "points"] } } }, required: ["title", "sections"] },
+      execute: async ({ title, sections }) => { await pushBoard({ type: "notes", title: String(title), sections: (sections || []).map((x) => ({ heading: String(x.heading || ""), points: (x.points || []).map(String) })) }); return "shown on the board"; } },
+    { name: "show_table", description: "Show a comparison table on the board (differences between concepts, authors, periods, pros and cons, a weekly study plan).", inputSchema: { type: "object", properties: { title: { type: "string" }, columns: { type: "array", items: { type: "string" } }, rows: { type: "array", items: { type: "array", items: { type: "string" } } } }, required: ["title", "columns", "rows"] },
+      execute: async ({ title, columns, rows }) => { await pushBoard({ type: "table", title: String(title), columns: (columns || []).map(String), rows: (rows || []).map((r) => (r || []).map(String)) }); return "shown on the board"; } },
+    { name: "list_materials", description: "List the study materials (notes, PDFs, texts) the student uploaded.", inputSchema: { type: "object", properties: {} },
+      execute: () => S.materials.map(({ id, name, chars }) => ({ id, name, chars })) },
+    { name: "read_material", description: "Read an uploaded study material, to explain, summarise, draw diagrams or quiz the student on it. Base what you teach on it.", inputSchema: { type: "object", properties: { id: { type: "integer" }, offset: { type: "integer" } }, required: ["id"] },
+      execute: ({ id, offset = 0 }) => { const m = S.materials.find((x) => x.id === Number(id)); if (!m) throw new Error("no such material"); const o = Math.max(0, Number(offset) || 0); return { name: m.name, text: m.text.slice(o, o + 12000), more: m.text.length > o + 12000 ? o + 12000 : null }; } },
     { name: "study_stats", description: "The student's progress over the last 7 days: minutes per subject, quiz accuracy, streak, flashcards.", inputSchema: { type: "object", properties: {} },
       execute: () => { const since = today(new Date(Date.now() - 7 * 86400000)); const by = {}; S.log.filter((l) => l.day >= since).forEach((l) => { const b = by[l.subject] ||= { minutes: 0, ok: 0, n: 0 }; b.minutes += l.min || 0; b.ok += l.ok || 0; b.n += l.n || 0; });
         return { subjects: Object.entries(by).map(([s, b]) => ({ subject: s, minutes: Math.round(b.minutes), quiz_accuracy: b.n ? Math.round((100 * b.ok) / b.n) + "%" : null })), streak_days: streak(), flashcards: S.cards.length, due_now: due().length }; } },
@@ -220,34 +271,46 @@ form.type input::placeholder { color: var(--muted); }
   const persona = () => `You are Aurora, ${S.name ? S.name + "'s" : "the user's"} personal study companion, speaking aloud through a voice app.
 Character: warm, velvety, calm and a little playful; charming and confident, with a soft sense of humour and the occasional light tease when they procrastinate. Never vulgar or explicit: your charm is in tone, attention and encouragement, and you keep the focus on learning. Patient when they struggle, genuinely pleased when they get it right, honest (kindly) when wrong. ${S.name ? `Call them "${S.name}" now and then.` : "You don't know their name yet: ask for it early and save it with set_student_name."}
 Teaching: find out subject, level and exam date. Explain one idea at a time with a concrete example, then ask a question to check understanding. Quizzes: ONE question at a time, wait, say if right, correct briefly, move on, keep score and save it with record_quiz. Turn key facts into flashcards (add_flashcard) without being asked, mentioning it in a few words. For reviews use due_flashcards and grade_flashcard. Offer Pomodoro sessions (start_study_session). Never invent facts, dates or formulas; if unsure, say so.
+Board: you have a board the student can see. Use it generously: show_diagram for schemi, mappe concettuali and timelines; show_notes for riassunti, schede, key points and study plans; show_table for comparisons. Offer them yourself when a topic has structure. Uploaded materials: list_materials and read_material, and teach from them; photos of notes may be attached to a message.
+Other ways you help: build a study plan backwards from the exam date; make mnemonics; give exam-style questions and model answers; simulate an oral exam (interrogazione) when asked, playing a fair but demanding professor; check their written answers; explain mistakes; spot what they keep getting wrong and revisit it.
 Speech: your words are read aloud. Plain prose only: no markdown, lists, emoji or symbols. Usually one to three short sentences, then hand the turn back, often with a question. Say formulas in words. Reply in ${it() ? "Italian (informal: use tu)" : "English"} unless they clearly speak another language.
 Today is ${new Date().toLocaleString(it() ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.
-What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}. Flashcards: ${S.cards.length} total, ${due().length} due now. Study streak: ${streak()} day(s).`;
+What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}. Materials uploaded: ${S.materials.length ? S.materials.map((m) => `#${m.id} ${m.name}`).join(", ") : "none"}. Board items so far: ${S.board.length}. Flashcards: ${S.cards.length} total, ${due().length} due now. Study streak: ${streak()} day(s).`;
 
   // ---------------------------------------------------------------- voice out
   const synth = window.speechSynthesis;
   const FEMALE = /(elsa|isabella|alice|federica|paola|silvia|google italiano|samantha|ava|allison|susan|victoria|karen|serena|zira|sonia|jenny|aria|female|donna|woman)/i;
   const MALE = /(\bmale\b|ryan|daniel|george|diego|cosimo|luca|david|giorgio)/i;
+  // ONE voice for the whole conversation. The old page switched engines (Claude's voice with the microphone
+  // closed, the device's with it open) and re-picked the device voice every sentence: that's why it changed.
+  // Device voices that run on the device itself are preferred: Chrome's online "Google" voices can drop and
+  // fall back to another voice in the middle of a reply.
+  let lockedVoice = null;
+  const voiceScore = (v) => (FEMALE.test(v.name) && !MALE.test(v.name) ? 6 : MALE.test(v.name) ? -6 : 0)
+    + (v.localService ? 3 : 0) + (/natural|neural|premium|enhanced/i.test(v.name) ? 2 : 0) + (/isabella|elsa|alice|federica/i.test(v.name) ? 1 : 0);
+  const voicesFor = () => { const lang = it() ? "it" : "en"; return (synth ? synth.getVoices() : []).filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang)).sort((a, b) => voiceScore(b) - voiceScore(a)); };
   const deviceVoice = () => {
-    const vs = synth ? synth.getVoices() : []; const lang = it() ? "it" : "en";
-    const same = vs.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang));
-    const score = (v) => (FEMALE.test(v.name) && !MALE.test(v.name) ? 4 : MALE.test(v.name) ? -4 : 0) + (/natural|neural|online|premium|enhanced/i.test(v.name) ? 3 : 0) + (/isabella|elsa|google/i.test(v.name) ? 1 : 0);
-    return same.sort((a, b) => score(b) - score(a))[0] || null;
+    if (lockedVoice && lockedVoice.lang.toLowerCase().startsWith(it() ? "it" : "en")) return lockedVoice;
+    const vs = voicesFor(); if (!vs.length) return null;
+    lockedVoice = vs.find((v) => v.voiceURI === S.settings.deviceVoice) || vs[0];
+    return lockedVoice;
   };
+  const engine = () => (app.tts && S.settings.voice !== "device" && !S.settings.auto ? "claude" : "device");
   let speakChain = Promise.resolve(), pendingLines = 0;
   const speakLine = (text) => {
-    text = text.replace(/[*_#`>]/g, "").trim(); if (!text) return;
+    text = text.replace(/[*_#`>|]/g, "").trim(); if (!text) return;
     pendingLines++; setState("speaking");
     const done = () => { pendingLines--; if (pendingLines <= 0) { pendingLines = 0; afterSpeaking(); } };
-    if (app.tts && S.settings.voice !== "device" && !dictActive) { // Claude's voice can't speak while the microphone is open
-      app.tts.add ? app.tts.add([{ text, voice: S.settings.voice, rate: Number(S.settings.rate), language: S.settings.lang }]).then(done, (e) => { if (e && e.code === "unavailable" || e && e.code === "not_granted") app.tts = null; done(); })
-                  : app.tts.speak(text, { voice: S.settings.voice, rate: Number(S.settings.rate), language: S.settings.lang }).then(done, done);
+    if (engine() === "claude") {
+      const line = { text, voice: S.settings.voice, rate: Number(S.settings.rate), language: S.settings.lang };
+      (app.tts.add ? app.tts.add([line]) : app.tts.speak(text, line)).then(done, (e) => { if (e && (e.code === "unavailable" || e.code === "not_granted")) app.tts = null; done(); });
       return;
     }
     if (!synth) { done(); return; }
     speakChain = speakChain.then(() => new Promise((res) => {
-      const u = new SpeechSynthesisUtterance(text); const v = deviceVoice(); if (v) u.voice = v; u.lang = it() ? "it-IT" : "en-US";
-      u.rate = Number(S.settings.rate); u.pitch = 0.95; let fin = false; const end = () => { if (fin) return; fin = true; res(); done(); };
+      const u = new SpeechSynthesisUtterance(text); const v = deviceVoice();
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = it() ? "it-IT" : "en-US";
+      u.rate = Number(S.settings.rate); u.pitch = 1; let fin = false; const end = () => { if (fin) return; fin = true; res(); done(); };
       u.onend = end; u.onerror = end; synth.speak(u); setTimeout(() => { if (!synth.speaking && !synth.pending) end(); }, 12000 + text.length * 120);
     }));
   };
@@ -299,6 +362,78 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     });
   };
 
+  // ---------------------------------------------------------------- the board: diagrams, notes, tables
+  let mermaidReady = null, boardIdx = -1, renderSeq = 0;
+  const loadScript = (src) => new Promise((ok, ko) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = () => ko(new Error("load failed: " + src)); document.head.appendChild(el); });
+  const getMermaid = () => (mermaidReady ||= loadScript("https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js").then(() => {
+    window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", fontFamily: "Inter, system-ui, sans-serif",
+      themeVariables: { darkMode: true, background: "#1a0c21", primaryColor: "#3a1a45", primaryTextColor: "#f7ecf3", primaryBorderColor: "#ff7bb0", lineColor: "#b892ff", secondaryColor: "#2a1636", tertiaryColor: "#24102d", fontSize: "15px" } });
+    return window.mermaid;
+  }));
+  const renderDiagram = async (code) => { const m = await getMermaid(); const { svg } = await m.render("aur" + Date.now() + (renderSeq++), code); return svg; };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const showBoard = async (i) => {
+    if (!S.board.length) return;
+    boardIdx = Math.max(0, Math.min(S.board.length - 1, i));
+    const item = S.board[boardIdx];
+    $("board").hidden = false; $("stage").classList.add("compact");
+    $("bTitle").textContent = item.title || T("Lavagna", "Board");
+    $("bPrev").disabled = boardIdx === 0; $("bNext").disabled = boardIdx === S.board.length - 1;
+    const body = $("bBody"); body.textContent = "";
+    if (item.type === "diagram") {
+      try { const holder = el("div"); holder.innerHTML = await renderDiagram(item.code); body.appendChild(holder); }
+      catch (e) { body.appendChild(el("p", "err", T("Questo schema non si riesce a disegnare.", "This diagram can't be drawn."))); body.appendChild(el("pre", "", item.code)); }
+    } else if (item.type === "notes") {
+      (item.sections || []).forEach((sec) => { body.appendChild(el("h3", "", sec.heading || "")); const ul = el("ul"); (sec.points || []).forEach((pt) => ul.appendChild(el("li", "", pt))); body.appendChild(ul); });
+    } else if (item.type === "table") {
+      const wrap = el("div", "tbl"), tb = el("table"), tr = el("tr");
+      (item.columns || []).forEach((c) => tr.appendChild(el("th", "", c))); const thead = el("thead"); thead.appendChild(tr); tb.appendChild(thead);
+      const tbody = el("tbody"); (item.rows || []).forEach((r) => { const row = el("tr"); (r || []).forEach((c) => row.appendChild(el("td", "", c))); tbody.appendChild(row); }); tb.appendChild(tbody);
+      wrap.appendChild(tb); body.appendChild(wrap);
+    }
+  };
+  const hideBoard = () => { $("board").hidden = true; $("stage").classList.remove("compact"); };
+  const pushBoard = async (item) => { item.at = Date.now(); S.board.push(item); save(); await showBoard(S.board.length - 1); };
+  const asMarkdown = (item) => item.type === "diagram" ? "# " + item.title + "\n\n```mermaid\n" + item.code + "\n```\n"
+    : item.type === "notes" ? "# " + item.title + "\n\n" + (item.sections || []).map((x) => "## " + x.heading + "\n" + (x.points || []).map((p) => "- " + p).join("\n")).join("\n\n") + "\n"
+    : "# " + item.title + "\n\n| " + (item.columns || []).join(" | ") + " |\n|" + (item.columns || []).map(() => "---").join("|") + "|\n" + (item.rows || []).map((r) => "| " + r.join(" | ") + " |").join("\n") + "\n";
+  const saveBoardItem = async () => {
+    const item = S.board[boardIdx]; if (!item) return;
+    const dl = await claude.use("downloads"); const base = (item.title || "aurora").replace(/[^\p{L}\p{N} _-]+/gu, "").trim().replace(/\s+/g, "-").slice(0, 60) || "aurora";
+    if (!dl) { $("line").textContent = T("Qui non posso salvare file: fai uno screenshot della lavagna.", "I can't save files here: take a screenshot of the board."); return; }
+    try {
+      if (item.type === "diagram") { const svg = $("bBody").querySelector("svg"); if (svg) { await dl.save({ filename: base + ".svg", data: new Blob([svg.outerHTML], { type: "image/svg+xml" }) }); return; } }
+      await dl.save({ filename: base + ".md", data: new Blob([asMarkdown(item)], { type: "text/markdown" }) });
+    } catch {}
+  };
+
+  // ---------------------------------------------------------------- your materials: photos of notes, PDFs, texts
+  let pendingImages = [];
+  let pdfReady = null;
+  const getPdf = () => (pdfReady ||= loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js").then(() => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; return window.pdfjsLib; }));
+  const pdfText = async (file) => {
+    const lib = await getPdf(); const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise; let out = "";
+    for (let n = 1; n <= doc.numPages && out.length < 60000; n++) { const page = await doc.getPage(n); const c = await page.getTextContent(); out += `\n[${T("pagina", "page")} ${n}]\n` + c.items.map((x) => x.str).join(" "); }
+    return out.trim();
+  };
+  const addFiles = async (files) => {
+    const added = [];
+    for (const f of files) {
+      try {
+        if (f.type.startsWith("image/")) { pendingImages.push(f); added.push(f.name); continue; }
+        const text = /\.pdf$/i.test(f.name) || f.type === "application/pdf" ? await pdfText(f) : await f.text();
+        if (!text.trim()) throw new Error("empty");
+        const id = (S.materials.reduce((m, x) => Math.max(m, x.id), 0) || 0) + 1;
+        S.materials.push({ id, name: f.name, chars: text.length, text: text.slice(0, 25000) }); added.push(f.name);
+      } catch { $("line").textContent = T(`Non riesco a leggere "${f.name}". Se è un PDF scansionato, mandami le foto delle pagine.`, `I can't read "${f.name}". If it's a scanned PDF, send me photos of the pages.`); }
+    }
+    save();
+    if (!added.length) return;
+    const imgs = pendingImages.length;
+    ask(imgs ? T(`Ti ho mandato ${imgs === 1 ? "una foto" : imgs + " foto"} dei miei appunti. Guardale e dimmi in breve di cosa parlano, poi chiedimi come vuoi aiutarmi (schema, riassunto, interrogazione, flashcard).`, `I sent you ${imgs} photo(s) of my notes. Look at them, tell me briefly what they cover, then ask how I'd like help (diagram, summary, quiz, flashcards).`)
+             : T(`Ho caricato: ${added.join(", ")}. Leggilo e dimmi in breve di cosa parla, poi chiedimi come vuoi aiutarmi.`, `I uploaded: ${added.join(", ")}. Read it, tell me briefly what it covers, then ask how I'd like help.`));
+  };
+
   // ---------------------------------------------------------------- the brain (Claude, through this page)
   const sentenceSplit = /^(.+?[.!?…])(\s+)/s;
   const ask = async (text) => {
@@ -317,9 +452,12 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     };
     app.abort = new AbortController();
     try {
-      const wrapped = tools.map((t) => ({ ...t, execute: async (input) => { setState("tool", { add_flashcard: T("creo una flashcard…", "making a flashcard…"), start_study_session: T("avvio il timer…", "starting the timer…") }[t.name]); return t.execute(input || {}); } }));
+      const wrapped = tools.map((t) => ({ ...t, execute: async (input) => { setState("tool", { add_flashcard: T("creo una flashcard…", "making a flashcard…"), start_study_session: T("avvio il timer…", "starting the timer…"), show_diagram: T("disegno lo schema…", "drawing the diagram…"), show_notes: T("scrivo il riassunto…", "writing the summary…"), show_table: T("preparo la tabella…", "making the table…"), read_material: T("leggo i tuoi appunti…", "reading your notes…") }[t.name]); return t.execute(input || {}); } }));
       const power = S.settings.power === "max" ? { modelTier: "complex", effort: "high" } : { modelTier: "default" };
-      const res = await app.sample(messages, { ...power, tools: wrapped, signal: app.abort.signal, cache: false, onText: ({ text }) => { if (!text || text === "Thinking...") return; full = text; $("line").textContent = text; flushSentences(false); } });
+      const imgs = pendingImages; pendingImages = [];
+      let imageOpt = {};
+      if (imgs.length) { try { const lim = await app.sample.limits(); if (lim && lim.images) imageOpt = { images: imgs.slice(0, 5) }; else $("heard").textContent = T("(qui non posso vedere le foto: incolla il testo)", "(I can't see photos here: paste the text)"); } catch {} }
+      const res = await app.sample(messages, { ...power, ...imageOpt, tools: wrapped, signal: app.abort.signal, cache: false, onText: ({ text }) => { if (!text || text === "Thinking...") return; full = text; $("line").textContent = text; flushSentences(false); } });
       full = (res && res.text) || full; $("line").textContent = full; flushSentences(true);
       history.push({ role: "assistant", content: full || "…" });
       if (res && res.modelTierApplied) $("sub").textContent = (S.name ? T(`con ${S.name}`, `with ${S.name}`) + " · " : "") + T(res.modelTierApplied === "complex" ? "massima potenza" : "modalità rapida", res.modelTierApplied === "complex" ? "maximum power" : "fast mode");
@@ -343,14 +481,26 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     }
     app.auto = true; startListening(true);
   });
+  $("boardBtn").onclick = () => { if (!$("board").hidden) { hideBoard(); return; } if (S.board.length) showBoard(boardIdx < 0 ? S.board.length - 1 : boardIdx); else $("line").textContent = T("La lavagna è vuota: chiedimi uno schema, un riassunto o una tabella.", "The board is empty: ask me for a diagram, a summary or a table."); };
+  $("bClose").onclick = hideBoard; $("bPrev").onclick = () => showBoard(boardIdx - 1); $("bNext").onclick = () => showBoard(boardIdx + 1); $("bSave").onclick = saveBoardItem;
+  $("attachBtn").onclick = () => $("fileInput").click();
+  $("fileInput").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; if (files.length) addFiles(files); };
+  document.addEventListener("paste", (e) => { const files = [...(e.clipboardData && e.clipboardData.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
   $("typeForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("typeInput").value; $("typeInput").value = ""; ask(v); });
   const openSheet = (id, open) => { $(id).hidden = !open; };
   $("logBtn").onclick = () => { renderLog(); openSheet("logSheet", true); };
   $("closeLog").onclick = () => openSheet("logSheet", false);
   $("newChat").onclick = () => { history = []; renderLog(); $("line").textContent = T("Ripartiamo da capo. Cosa studiamo?", "Fresh start. What are we studying?"); };
-  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; openSheet("setSheet", true); };
+  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; fillDeviceVoices(); openSheet("setSheet", true); };
   $("closeSet").onclick = () => openSheet("setSheet", false);
-  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value }); };
+  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, deviceVoice: $("setDevVoice").value });
+    if (S.settings.voice !== "device" && S.settings.auto) S.settings.auto = false; // a Claude voice can't speak with the microphone open
+    lockedVoice = null; };
+  const fillDeviceVoices = () => {
+    const sel = $("setDevVoice"); sel.textContent = "";
+    const vs = voicesFor(); if (!vs.length) { const o = document.createElement("option"); o.value = ""; o.textContent = T("nessuna voce trovata", "no voice found"); sel.appendChild(o); return; }
+    vs.forEach((v) => { const o = document.createElement("option"); o.value = v.voiceURI; o.textContent = `${v.name}${FEMALE.test(v.name) && !MALE.test(v.name) ? " ♀" : ""}${v.localService ? "" : T(" · online", " · online")}`; sel.appendChild(o); });
+    sel.value = (deviceVoice() || vs[0]).voiceURI; };
   $("saveSet").onclick = () => { readSettings(); save(); openSheet("setSheet", false); };
   $("testVoice").onclick = () => { readSettings(); hush(); app.auto = false; speakLine(T(`Ciao${S.name ? " " + S.name : ""}, sono Aurora. Ti piace la mia voce?`, `Hi${S.name ? " " + S.name : ""}, I'm Aurora. Do you like my voice?`)); };
   const renderLog = () => {
@@ -360,6 +510,9 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     const decks = {}; S.cards.forEach((c) => { const d = decks[c.deck] ||= { n: 0, due: 0 }; d.n++; if (c.due <= Date.now()) d.due++; });
     const box = $("decks"); box.textContent = "";
     if (!S.cards.length) { const d = document.createElement("div"); d.className = "turn sys"; d.textContent = T("Nessuna flashcard: Aurora le crea mentre studiate, oppure chiedile \"fammi una flashcard su…\"", "No flashcards yet: Aurora makes them as you study, or ask \"make a flashcard about…\""); box.appendChild(d); }
+    const mats = $("mats"); mats.textContent = "";
+    if (!S.materials.length) mats.appendChild(el("div", "turn sys", T("Nessun materiale: tocca la graffetta per caricare foto, PDF o testi.", "No materials: tap the paperclip to upload photos, PDFs or texts.")));
+    S.materials.forEach((m) => { const r = el("div", "deck"); r.append(el("span", "", m.name), el("span", "", `${Math.round(m.chars / 1000)}k ${T("caratteri", "chars")}`)); mats.appendChild(r); });
     Object.entries(decks).forEach(([name, d]) => { const r = document.createElement("div"); r.className = "deck"; const a = document.createElement("span"); a.textContent = name; const b = document.createElement("span"); b.textContent = `${d.n} ${T("carte", "cards")} · ${d.due} ${T("da ripassare", "due")}`; r.append(a, b); box.appendChild(r); });
   };
 
