@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import ToolContext
 from .base import ToolRegistry, ToolResult
 
 
-def parse_when(at: str, delay_seconds: int, now: datetime | None = None) -> datetime | None:
+def parse_when(at: str, delay_seconds: int, now: datetime | None = None, tz: str = "") -> datetime | None:
+    """Due time as a naive *system-local* datetime (what the reminder ticker compares against).
+
+    A naive ``at`` is read in the user's configured time zone (the one the context line shows the model),
+    falling back to the system's."""
     now = now or datetime.now()
     if delay_seconds and delay_seconds > 0:
         return now + timedelta(seconds=delay_seconds)
@@ -15,6 +20,11 @@ def parse_when(at: str, delay_seconds: int, now: datetime | None = None) -> date
             dt = datetime.fromisoformat(at.strip())
         except ValueError:
             return None
+        if dt.tzinfo is None and tz:
+            try:
+                dt = dt.replace(tzinfo=ZoneInfo(tz))
+            except (ZoneInfoNotFoundError, ValueError):
+                pass
         if dt.tzinfo is not None:
             dt = dt.astimezone().replace(tzinfo=None)
         return dt
@@ -33,7 +43,7 @@ def register(registry: ToolRegistry, ctx: ToolContext) -> None:
             at: Absolute local date-time in ISO 8601, e.g. "2026-03-04T18:30:00". Leave empty when using delay_seconds.
             delay_seconds: Fire this many seconds from now (timers). Leave 0 when using ``at``.
         """
-        due = parse_when(at, delay_seconds)
+        due = parse_when(at, delay_seconds, tz=ctx.settings.timezone)
         if due is None:
             return ToolResult.error(
                 "Provide either a valid ISO date-time in 'at' or a positive 'delay_seconds'."

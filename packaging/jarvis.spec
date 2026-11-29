@@ -59,7 +59,7 @@ if sys.platform == "darwin":
         bundle_identifier="ai.jarvis.hud",
         info_plist={
             "CFBundleDisplayName": "J.A.R.V.I.S.",
-            "CFBundleShortVersionString": "1.1.1",
+            "CFBundleShortVersionString": "1.2.0",
             "NSHighResolutionCapable": True,
             "NSMicrophoneUsageDescription": "Jarvis listens for the wake word and your questions.",
             "NSCameraUsageDescription": "Jarvis can look through the camera when you ask.",

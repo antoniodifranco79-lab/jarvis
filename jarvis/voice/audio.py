@@ -21,8 +21,12 @@ def record_until_silence(
     silence_seconds: float = 1.0,
     device: int | None = None,
     calibrate_seconds: float = 0.3,
+    wait_seconds: float = 6.0,
 ):
-    """Record from the microphone until the speaker pauses for ``silence_seconds``. Returns float32 PCM at 16 kHz."""
+    """Record from the microphone until the speaker pauses for ``silence_seconds``. Returns float32 PCM at 16 kHz.
+
+    If nobody starts speaking within ``wait_seconds`` an empty array comes back: feeding silence to Whisper
+    makes it hallucinate phrases ("Grazie per la visione"), which in conversation mode would be answered."""
     import sounddevice as sd
 
     np = _np()
@@ -49,15 +53,18 @@ def record_until_silence(
             frames.append(chunk.copy())
             now = time.monotonic()
             if rms > threshold:
-                speech_started = True
+                if not speech_started:
+                    speech_started = True
+                    started = now  # max_seconds counts from the first word, not from the wait
+                    frames = frames[-10:]  # keep ~300 ms of lead-in, drop the silence before it
                 last_voice = now
             elif speech_started and now - last_voice > silence_seconds:
                 break
-            if now - started > max_seconds:
+            if speech_started and now - started > max_seconds:
                 break
-            if not speech_started and now - started > 6.0:  # nobody spoke
+            if not speech_started and now - started > wait_seconds:  # nobody spoke
                 break
-    if not frames:
+    if not frames or not speech_started:
         return np.zeros(0, dtype="float32")
     return np.concatenate(frames)
 

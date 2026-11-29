@@ -35,7 +35,7 @@ async def test_tool_round_trip(settings):
     kinds = [e["type"] for e in events]
     assert kinds == ["text", "tool_start", "tool_end", "text", "final"]
     assert events[2]["ok"] and "2+2 = 4" in events[2]["preview"]
-    assert events[-1]["text"] == "One moment.Four, Sir."
+    assert events[-1]["text"] == "One moment. Four, Sir."  # rounds are separated, not glued
     second = client.calls[1]["messages"]
     assert second[-2]["role"] == "assistant" and second[-2]["content"][1]["type"] == "tool_use"
     assert second[-1]["role"] == "user"

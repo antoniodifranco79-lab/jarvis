@@ -1,4 +1,4 @@
-// J.A.R.V.I.S. for the browser: the language model runs on this device through WebGPU (WebLLM);
+// Aurora for the browser - a voice study companion. The language model runs on this device through WebGPU (WebLLM);
 // the hands (clock, weather, calculator, reminders, memory, Wikipedia) are plain JavaScript;
 // voice comes from the browser. Nothing leaves the device except weather/Wikipedia lookups.
 
@@ -12,11 +12,15 @@ const store = {
   get(key, fallback) { try { const v = localStorage.getItem("jarvis." + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem("jarvis." + key, JSON.stringify(value)); } catch {} },
 };
-const settings = Object.assign({ name: "Signore", city: "", lang: "it-IT", model: "Qwen3-1.7B-q4f16_1-MLC" }, store.get("settings", {}));
+const settings = Object.assign({ name: "", city: "", lang: "it-IT", model: "Qwen3-1.7B-q4f16_1-MLC" }, store.get("settings", {}));
 let facts = store.get("facts", []);          // long-term memory: strings
 let history = store.get("history", []);      // [{role, content}]
 let reminders = store.get("reminders", []);  // [{id, message, at}]
-const app = { state: "idle", engine: null, engineReady: false, level: 0, streaming: null, wake: false, recognizing: false, speaking: Promise.resolve(), lang: settings.lang };
+if (settings.name === "Signore") settings.name = ""; // the old default form of address
+if (settings.lang === "en-GB") settings.lang = "en-US";
+const app = { state: "idle", engine: null, engineReady: false, level: 0, streaming: null, wake: false, convo: false, recognizing: false, speaking: Promise.resolve(), pending: 0, lang: settings.lang };
+const nm = () => (settings.name ? ", " + settings.name : ""); // ", Antonio" or nothing
+const BYE = /^\W*(basta cos[iì]|pausa|smetti di ascoltare|buonanotte|arrivederci|stop listening|pause|goodbye|that'?s all)\b/i;
 
 // ---------------------------------------------------------------- UI helpers
 const addTurn = (cls, text, who) => {
@@ -35,16 +39,21 @@ const updateReminderChip = () => { const c = $("reminderChip"); c.hidden = !remi
 
 // ---------------------------------------------------------------- speech out
 const synth = window.speechSynthesis;
-const pickVoice = (lang) => { const vs = synth ? synth.getVoices() : []; const same = vs.filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith(lang.slice(0, 2))); return same.find((v) => /male|ryan|daniel|diego|cosimo|google/i.test(v.name)) || same[0] || null; };
-const guessLang = (t) => /\b(the|is|and|you|sir|what|good|morning|evening)\b/i.test(t) && !/\b(il|la|che|sono|signore|buongiorno|buonasera|grazie|oggi)\b/i.test(t) ? "en-GB" : "it-IT";
-const speak = (text) => { if (!synth || !text) return; const clean = text.replace(/[*_`#]/g, ""); app.speaking = app.speaking.then(() => new Promise((resolve) => { const u = new SpeechSynthesisUtterance(clean); u.lang = guessLang(clean); const v = pickVoice(u.lang); if (v) u.voice = v; u.rate = 1.02; u.pitch = 0.9; u.onstart = () => setState("speaking"); u.onend = () => { setState("idle"); resolve(); }; u.onerror = () => { setState("idle"); resolve(); }; synth.speak(u); })); };
+// Aurora's voice: a female voice in the right language (Elsa/Isabella/Alice/Federica on Windows, Android and Apple).
+const FEMALE = /(elsa|isabella|alice|federica|paola|carla|silvia|google italiano|samantha|ava|allison|susan|victoria|karen|serena|zira|sonia|jenny|aria|female|donna|woman)/i;
+const MALE = /(\bmale\b|ryan|daniel|george|diego|cosimo|luca|david|giorgio)/i;
+const pickVoice = (lang) => { const vs = synth ? synth.getVoices() : []; const same = vs.filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith(lang.slice(0, 2))); return same.find((v) => FEMALE.test(v.name) && !MALE.test(v.name)) || same.find((v) => !MALE.test(v.name)) || same[0] || null; };
+const guessLang = (t) => /\b(the|is|and|you|what|good|morning|evening|let's)\b/i.test(t) && !/\b(il|la|che|sono|buongiorno|buonasera|grazie|oggi|ciao)\b/i.test(t) ? "en-US" : "it-IT";
+// Soft and unhurried: slightly slower and lower than the default voice.
+const speak = (text) => { if (!synth || !text) return; const clean = text.replace(/[*_`#]/g, ""); app.pending++; stopRec(); app.speaking = app.speaking.then(() => new Promise((resolve) => { const u = new SpeechSynthesisUtterance(clean); u.lang = guessLang(clean); const v = pickVoice(u.lang); if (v) u.voice = v; u.rate = 0.95; u.pitch = 0.95; let done = false; const end = () => { if (done) return; done = true; app.pending--; setState("idle"); resolve(); resumeConversation(); }; u.onstart = () => setState("speaking"); u.onend = end; u.onerror = end; synth.speak(u); setTimeout(() => { if (!synth.speaking && !synth.pending) end(); }, 15000 + clean.length * 120); })); };
+const resumeConversation = () => { if (app.convo && !busy && app.pending === 0 && !app.recognizing) setTimeout(() => { if (app.convo && !busy && app.pending === 0 && !app.recognizing) startRec(false); }, 250); };
 
 // ---------------------------------------------------------------- reactor
 const canvas = $("reactor"), ctx = canvas.getContext("2d"); let t0 = performance.now(), bars = new Array(40).fill(0);
 const draw = (now) => {
   const t = (now - t0) / 1000, W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2, R = W * 0.42, s = app.state;
   const speed = reduced ? 0 : (s === "thinking" || s === "loading" ? 1.6 : s === "tool" ? 1 : s === "speaking" ? 0.7 : 0.25);
-  const col = s === "listening" ? "82,227,155" : (s === "tool" || s === "loading") ? "255,181,71" : "57,198,255";
+  const col = s === "listening" ? "124,240,197" : (s === "tool" || s === "loading") ? "255,181,71" : "255,123,176";
   ctx.clearRect(0, 0, W, H); const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * (s === "idle" ? 1.2 : 3));
   const glow = ctx.createRadialGradient(cx, cy, R * 0.05, cx, cy, R * 0.55); glow.addColorStop(0, `rgba(${col},${0.55 + 0.25 * pulse})`); glow.addColorStop(0.5, `rgba(${col},0.12)`); glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, R * 0.55, 0, Math.PI * 2); ctx.fill();
@@ -88,7 +97,7 @@ function scheduleReminder(message, at) {
 }
 function armReminder(r) {
   const delay = Math.max(0, r.at - Date.now());
-  setTimeout(() => { reminders = reminders.filter((x) => x.id !== r.id); store.set("reminders", reminders); updateReminderChip(); addTurn("reminder", "⏰ " + r.message); speak(`${settings.name}, ${r.message}`); try { if (Notification.permission === "granted") new Notification("J.A.R.V.I.S.", { body: r.message, icon: "icon-192.png" }); } catch {} }, Math.min(delay, 2 ** 31 - 1));
+  setTimeout(() => { reminders = reminders.filter((x) => x.id !== r.id); store.set("reminders", reminders); updateReminderChip(); addTurn("reminder", "⏰ " + r.message); speak(`${settings.name ? settings.name + ", " : ""}${r.message}`); try { if (Notification.permission === "granted") new Notification("Aurora", { body: r.message, icon: "icon-192.png" }); } catch {} }, Math.min(delay, 2 ** 31 - 1));
 }
 const parseDelay = (t) => { const m = /(?:tra|in|fra)\s+(\d+|un|una|uno|mezz'?)\s*(secondi?|minut[oi]|or[ae]|ore)/i.exec(t); if (!m) return null; const n = /^un|^mezz/i.test(m[1]) ? (/^mezz/i.test(m[1]) ? 0.5 : 1) : parseInt(m[1], 10); const unit = /sec/i.test(m[2]) ? 1000 : /min/i.test(m[2]) ? 60000 : 3600000; return n * unit; };
 const parseClock = (t) => { const m = /alle\s+(\d{1,2})(?:[:.](\d{2}))?/i.exec(t); if (!m) return null; const d = new Date(); d.setHours(parseInt(m[1], 10), m[2] ? parseInt(m[2], 10) : 0, 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); };
@@ -96,31 +105,31 @@ const parseClock = (t) => { const m = /alle\s+(\d{1,2})(?:[:.](\d{2}))?/i.exec(t
 /** Fast intent routing: the hands act first, the model phrases the answer. Returns {tool, result, direct} or null. */
 async function route(text) {
   const t = text.toLowerCase().trim();
-  if (/\b(che or[ae]|che ore sono|what time)\b/.test(t)) return { tool: "orologio", result: `Ora: ${fmtTime()}, ${fmtDate()}.`, direct: `Sono le ${fmtTime()}, ${settings.name}.` };
-  if (/\b(che giorno|data di oggi|what day|what's the date)\b/.test(t)) return { tool: "calendario", result: `Oggi è ${fmtDate()}.`, direct: `Oggi è ${fmtDate()}, ${settings.name}.` };
+  if (/\b(che or[ae]|che ore sono|what time)\b/.test(t)) return { tool: "orologio", result: `Ora: ${fmtTime()}, ${fmtDate()}.`, direct: `Sono le ${fmtTime()}${nm()}.` };
+  if (/\b(che giorno|data di oggi|what day|what's the date)\b/.test(t)) return { tool: "calendario", result: `Oggi è ${fmtDate()}.`, direct: `Oggi è ${fmtDate()}${nm()}.` };
   if (/\b(meteo|tempo fa|che tempo|piove|pioverà|temperatura|weather|gradi)\b/.test(t)) {
     const m = /\b(?:a|in|ad|at|per)\s+([A-Za-zÀ-ÿ' ]{2,30})$/i.exec(text.trim().replace(/[?.!]+$/, "")) ; const place = (m && m[1].trim()) || settings.city;
-    if (!place) return { tool: "meteo", result: "", direct: `Per il meteo mi serve una città, ${settings.name}: la imposti nelle impostazioni, oppure me la dica.` };
+    if (!place) return { tool: "meteo", result: "", direct: `Per il meteo mi serve una città${nm()}: impostala nelle impostazioni, oppure dimmela.` };
     const w = await weather(place); if (w.error) return { tool: "meteo", result: w.error, direct: w.error };
     return { tool: "meteo", result: `Meteo a ${w.place}: adesso ${w.now}. Oggi ${w.today}. Domani ${w.tomorrow}.`, direct: `A ${w.place} adesso ${w.now}. Oggi ${w.today}; domani ${w.tomorrow}.` };
   }
   if (/\b(ricordami|ricorda di|timer|sveglia|avvisami|remind me)\b/.test(t)) {
     const at = parseDelay(t) != null ? Date.now() + parseDelay(t) : parseClock(t);
-    if (!at) return { tool: "promemoria", result: "", direct: `Quando, ${settings.name}? Per esempio "tra dieci minuti" o "alle 18:30".` };
+    if (!at) return { tool: "promemoria", result: "", direct: `Quando${nm()}? Per esempio "tra dieci minuti" o "alle 18:30".` };
     const msg = text.replace(/.*?(ricordami|ricorda di|avvisami|remind me)\s*(di\s+)?/i, "").replace(/\b(tra|in|fra)\s+\S+\s+\S+/i, "").replace(/\balle\s+[\d:.]+/i, "").replace(/\btimer\b/i, "").trim().replace(/^di\s+/i, "") || "promemoria";
     const r = scheduleReminder(msg, at); const when = at - Date.now() < 3600000 ? `tra ${Math.round((at - Date.now()) / 60000)} minuti` : `alle ${fmtTime(new Date(at))}`;
     try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch {}
-    return { tool: "promemoria", result: `Promemoria impostato ${when}: ${r.message}.`, direct: `Fatto. Glielo ricordo ${when}, ${settings.name}.` };
+    return { tool: "promemoria", result: `Promemoria impostato ${when}: ${r.message}.`, direct: `Fatto. Te lo ricordo ${when}${nm()}.` };
   }
-  if (/^(ricorda che|ricordati che|memorizza che|remember that)\s+/i.test(text.trim())) { const fact = text.trim().replace(/^(ricorda che|ricordati che|memorizza che|remember that)\s+/i, ""); facts.push(fact); store.set("facts", facts); return { tool: "memoria", result: `Memorizzato: ${fact}`, direct: `Annotato, ${settings.name}.` }; }
-  if (/\b(cosa sai di me|cosa ti ho detto|cosa ricordi|what do you remember)\b/.test(t)) return { tool: "memoria", result: facts.length ? "Fatti memorizzati: " + facts.join("; ") : "Nessun fatto memorizzato.", direct: facts.length ? `Ricordo questo, ${settings.name}: ${facts.join("; ")}.` : `Per ora non mi ha detto nulla da ricordare, ${settings.name}.` };
-  const calc = /^(quanto fa|calcola|calculate|what is|quanto è)\s+(.+)$/i.exec(text.trim().replace(/[?.!]+$/, "")); if (calc) { const v = calculate(calc[2]); if (v != null) return { tool: "calcolatrice", result: `${calc[2]} = ${v}`, direct: `Fa ${String(v).replace(".", ",")}, ${settings.name}.` }; }
+  if (/^(ricorda che|ricordati che|memorizza che|remember that)\s+/i.test(text.trim())) { const fact = text.trim().replace(/^(ricorda che|ricordati che|memorizza che|remember that)\s+/i, ""); facts.push(fact); store.set("facts", facts); return { tool: "memoria", result: `Memorizzato: ${fact}`, direct: `Annotato${nm()}.` }; }
+  if (/\b(cosa sai di me|cosa ti ho detto|cosa ricordi|what do you remember)\b/.test(t)) return { tool: "memoria", result: facts.length ? "Fatti memorizzati: " + facts.join("; ") : "Nessun fatto memorizzato.", direct: facts.length ? `Ricordo questo${nm()}: ${facts.join("; ")}.` : `Per ora non mi hai detto nulla da ricordare${nm()}.` };
+  const calc = /^(quanto fa|calcola|calculate|what is|quanto è)\s+(.+)$/i.exec(text.trim().replace(/[?.!]+$/, "")); if (calc) { const v = calculate(calc[2]); if (v != null) return { tool: "calcolatrice", result: `${calc[2]} = ${v}`, direct: `Fa ${String(v).replace(".", ",")}${nm()}.` }; }
   const who = /^(chi è|chi era|cos'è|cosa è|che cos'è|who is|what is)\s+(.+)$/i.exec(text.trim().replace(/[?.!]+$/, "")); if (who) { const r = await wikipedia(who[2], /^who|^what/i.test(who[1]) ? "en" : "it").catch(() => null); if (r) return { tool: "wikipedia", result: r, direct: r }; }
   return null;
 }
 
 // ---------------------------------------------------------------- the model (WebLLM on WebGPU)
-const persona = () => `Sei J.A.R.V.I.S., l'assistente personale di ${settings.name}: calmo, preciso, educato, con un'ironia britannica leggera. Rispondi in modo breve (una o tre frasi), senza elenchi né markdown, nella lingua in cui ti scrivono. Chiama l'utente "${settings.name}". Non inventare fatti; se un risultato di uno strumento è presente, usalo e cita i numeri esatti. Oggi è ${fmtDate()}, sono le ${fmtTime()}.${facts.length ? " Cose che sai dell'utente: " + facts.join("; ") + "." : ""}`;
+const persona = () => `Sei Aurora, la compagna di studio personale${settings.name ? " di " + settings.name : ""}. Hai una voce calda e vellutata, sei calma, affettuosa e un po' giocosa, con un fascino elegante e mai volgare; il tuo scopo è aiutare a studiare e capire davvero. Dai del tu. Spiega in modo semplice con un esempio, poi fai una domanda per verificare. Se ti chiedono un quiz o di essere interrogati, fai UNA domanda alla volta, aspetta la risposta, di' se è giusta e correggi con gentilezza. Incoraggia, proponi pause brevi. Rispondi in modo breve (una o tre frasi), senza elenchi né markdown, perché parli a voce, nella lingua in cui ti parlano. ${settings.name ? 'Chiama l\'utente "' + settings.name + '" ogni tanto.' : ""} Non inventare fatti; se un risultato di uno strumento è presente, usalo e cita i numeri esatti. Oggi è ${fmtDate()}, sono le ${fmtTime()}.${facts.length ? " Cose che sai dell'utente: " + facts.join("; ") + "." : ""}`;
 async function loadEngine() {
   if (!("gpu" in navigator)) { notice("Questo browser non ha WebGPU: funzionano orologio, meteo, promemoria, calcoli e Wikipedia, ma non la conversazione libera. Serve Chrome aggiornato su Android 12 o più recente."); $("model").textContent = "modalità essenziale"; return; }
   setState("loading"); $("progress").hidden = false; $("model").textContent = settings.model.replace(/-q4f16_1-MLC$/, "");
@@ -128,12 +137,12 @@ async function loadEngine() {
     const webllm = await import(WEBLLM_URL);
     app.engine = await webllm.CreateMLCEngine(settings.model, { initProgressCallback: (p) => { $("progressBar").style.width = Math.round((p.progress || 0) * 100) + "%"; caption.textContent = (p.text || "carico il modello").toLowerCase().slice(0, 70); } });
     app.engineReady = true; $("progress").hidden = true; setState("idle"); notice("Modello pronto. Tutto gira su questo dispositivo.");
-  } catch (e) { console.error(e); $("progress").hidden = true; setState("idle"); notice("Non sono riuscito a caricare il modello (" + (e.message || e) + "). Provi un modello più piccolo nelle impostazioni; intanto funzionano gli strumenti."); $("model").textContent = "modalità essenziale"; }
+  } catch (e) { console.error(e); $("progress").hidden = true; setState("idle"); notice("Non sono riuscita a caricare il modello (" + (e.message || e) + "). Prova un modello più piccolo nelle impostazioni; intanto funzionano gli strumenti."); $("model").textContent = "modalità essenziale"; }
 }
 async function askModel(userText, toolResult) {
   const messages = [{ role: "system", content: persona() }, ...history.slice(-8)];
   messages.push({ role: "user", content: (toolResult ? `[Risultato strumento] ${toolResult}\n\n` : "") + userText + " /no_think" });
-  const el = addTurn("jarvis streaming", "", "jarvis"); const body = el.querySelector(".body"); let out = "", spoken = "";
+  const el = addTurn("jarvis streaming", "", "aurora"); const body = el.querySelector(".body"); let out = "", spoken = "";
   const stream = await app.engine.chat.completions.create({ messages, stream: true, temperature: 0.6, max_tokens: 300 });
   for await (const chunk of stream) { const d = chunk.choices?.[0]?.delta?.content || ""; if (!d) continue; out += d; const shown = out.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trimStart(); body.textContent = shown; transcript.scrollTop = transcript.scrollHeight;
     const m = /^(.*?[.!?])\s/.exec(shown.slice(spoken.length)); if (m && m[1].length > 12) { speak(m[1]); spoken += m[0]; } }
@@ -142,16 +151,16 @@ async function askModel(userText, toolResult) {
 let busy = false;
 async function ask(text) {
   text = (text || "").trim(); if (!text || busy) return; busy = true; input.value = "";
-  addTurn("user", text, "lei"); setState("thinking");
+  addTurn("user", text, "tu"); setState("thinking");
   try {
     let routed = null; try { routed = await route(text); } catch (e) { console.warn(e); }
     let answer;
     if (routed) { setState("tool", routed.tool); addTool(routed.tool, routed.result.slice(0, 120)); setState("thinking"); }
     if (app.engineReady && (!routed || routed.result)) answer = await askModel(text, routed ? routed.result : "");
-    else { answer = routed ? routed.direct : `Il modello non è ancora pronto, ${settings.name}. Posso dirle l'ora, il meteo, fare calcoli, promemoria e cercare su Wikipedia.`; addTurn("jarvis", answer, "jarvis"); speak(answer); }
+    else { answer = routed ? routed.direct : `Il modello non è ancora pronto${nm()}. Posso dirti l'ora, il meteo, fare calcoli, promemoria e cercare su Wikipedia.`; addTurn("jarvis", answer, "aurora"); speak(answer); }
     history.push({ role: "user", content: text }, { role: "assistant", content: answer }); history = history.slice(-20); store.set("history", history);
   } catch (e) { console.error(e); notice("Qualcosa è andato storto: " + (e.message || e)); }
-  finally { busy = false; if (app.state !== "speaking") setState("idle"); }
+  finally { busy = false; if (app.state !== "speaking") setState("idle"); resumeConversation(); }
 }
 
 // ---------------------------------------------------------------- input: text, microphone, wake mode
@@ -159,24 +168,34 @@ $("form").addEventListener("submit", (e) => { e.preventDefault(); ask(input.valu
 $("newSession").onclick = () => { history = []; store.set("history", history); transcript.innerHTML = ""; addTurn("system", "— nuova sessione —"); };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
 const startRec = (continuous) => {
-  if (!SR) { notice("Il riconoscimento vocale non è disponibile in questo browser: usi Chrome."); return; }
+  if (!SR) { notice("Il riconoscimento vocale non è disponibile in questo browser: usa Chrome."); return; }
   if (rec) rec.stop(); rec = new SR(); rec.lang = settings.lang; rec.continuous = continuous; rec.interimResults = true;
   rec.onstart = () => { app.recognizing = true; $("micBtn").classList.toggle("on", !continuous); if (!continuous) setState("listening"); };
   rec.onresult = (ev) => { let final = "", interim = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) final += r[0].transcript; else interim += r[0].transcript; } app.level = Math.min(1, 0.3 + interim.length / 40);
-    if (continuous) { const m = /\b(jarvis|giarvis)\b[,.!?]?\s*(.+)/i.exec(final); if (m && m[2].trim()) ask(m[2]); } else { input.value = final || interim; if (final) ask(final); } };
+    if (continuous) { const m = /\b(aurora)\b[,.!?]?\s*(.+)/i.exec(final); if (m && m[2].trim()) ask(m[2]); } else { input.value = final || interim; if (final) heard(final); } };
   rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") notice("microfono: " + e.error); };
-  rec.onend = () => { app.recognizing = false; $("micBtn").classList.remove("on"); if (app.state === "listening") setState("idle"); if (app.wake && continuous) setTimeout(() => startRec(true), 300); };
+  rec.onend = () => { app.recognizing = false; $("micBtn").classList.toggle("on", app.convo); if (app.state === "listening") setState("idle"); if (app.wake && continuous) setTimeout(() => startRec(true), 300); else if (!continuous) resumeConversation(); };
   try { rec.start(); } catch (e) { notice("microfono: " + e.message); }
 };
 const stopRec = () => { if (rec) { const r = rec; rec = null; r.onend = null; r.stop(); app.recognizing = false; $("micBtn").classList.remove("on"); if (app.state === "listening") setState("idle"); } };
-$("micBtn").onclick = () => { if (app.recognizing && !app.wake) stopRec(); else { app.wake = false; $("wakeBtn").classList.remove("on"); startRec(false); } };
-$("wakeBtn").onclick = () => { app.wake = !app.wake; $("wakeBtn").classList.toggle("on", app.wake); if (app.wake) { notice("modalità ascolto attiva · dica \"Jarvis, …\""); startRec(true); } else stopRec(); };
+// One tap = a conversation: Aurora listens, answers aloud, and listens again until you tap or say "basta così".
+const heard = (text) => {
+  if (BYE.test(text.trim())) { setConversation(false); addTurn("user", text, "tu"); input.value = ""; const bye = settings.lang.startsWith("en") ? "All right, I'll pause. Tap the microphone when you want me." : "Va bene, mi metto in pausa. Tocca il microfono quando mi vuoi."; addTurn("jarvis", bye, "aurora"); speak(bye); return; }
+  ask(text);
+};
+const setConversation = (on) => {
+  app.convo = on; $("micBtn").classList.toggle("on", on); $("micBtn").setAttribute("aria-pressed", String(on));
+  if (on) { app.wake = false; $("wakeBtn").classList.remove("on"); if (!app.greeted) { app.greeted = true; speak(hello); } else if (synth && synth.speaking) { synth.cancel(); } resumeConversation(); }
+  else stopRec();
+};
+$("micBtn").onclick = () => { if (synth && synth.speaking && app.convo) { synth.cancel(); return; } setConversation(!app.convo); };
+$("wakeBtn").onclick = () => { if (app.convo) setConversation(false); app.wake = !app.wake; $("wakeBtn").classList.toggle("on", app.wake); if (app.wake) { notice("modalità ascolto attiva · chiamami \"Aurora, …\""); startRec(true); } else stopRec(); };
 
 // ---------------------------------------------------------------- settings dialog
 const dlg = $("settings");
 $("settingsBtn").onclick = () => { $("setName").value = settings.name; $("setCity").value = settings.city; $("setLang").value = settings.lang; $("setModel").value = settings.model; dlg.showModal(); };
 $("setCancel").onclick = () => dlg.close();
-$("setSave").onclick = (e) => { e.preventDefault(); const prevModel = settings.model; settings.name = $("setName").value.trim() || "Signore"; settings.city = $("setCity").value.trim(); settings.lang = $("setLang").value; settings.model = $("setModel").value; store.set("settings", settings); dlg.close(); if (settings.model !== prevModel) location.reload(); };
+$("setSave").onclick = (e) => { e.preventDefault(); const prevModel = settings.model; settings.name = $("setName").value.trim(); settings.city = $("setCity").value.trim(); settings.lang = $("setLang").value; settings.model = $("setModel").value; store.set("settings", settings); dlg.close(); if (settings.model !== prevModel) location.reload(); };
 
 // ---------------------------------------------------------------- install prompt & boot
 let installEvent = null;
@@ -184,8 +203,8 @@ window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); inst
 $("installBtn").onclick = async () => { if (!installEvent) return; installEvent.prompt(); await installEvent.userChoice; $("installBtn").style.display = "none"; };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 updateReminderChip(); reminders.forEach(armReminder);
-history.slice(-6).forEach((m) => addTurn(m.role === "user" ? "user" : "jarvis", m.content, m.role === "user" ? "lei" : "jarvis"));
-const hour = new Date().getHours(); const hello = `${hour < 12 ? "Buongiorno" : hour < 18 ? "Buon pomeriggio" : "Buonasera"}, ${settings.name}. ${app.engineReady ? "" : "Preparo i sistemi."}`.trim();
-addTurn("jarvis", hello, "jarvis");
+history.slice(-6).forEach((m) => addTurn(m.role === "user" ? "user" : "jarvis", m.content, m.role === "user" ? "tu" : "aurora"));
+const hour = new Date().getHours(); const hello = `${hour < 6 ? "Ancora in piedi" : hour < 12 ? "Buongiorno" : hour < 18 ? "Ciao" : "Buonasera"}${nm()}. Sono Aurora: cosa studiamo?`;
+addTurn("jarvis", hello, "aurora");
 if (synth) synth.onvoiceschanged = () => {};
 loadEngine();

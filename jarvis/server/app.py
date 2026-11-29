@@ -21,25 +21,30 @@ from ..app import Jarvis
 from ..config import Settings, get_settings
 from ..events import Event
 from ..tools.system import status_snapshot
-from ..voice.sentences import SentenceBuffer
+from ..voice.sentences import SentenceBuffer, guess_language
 from ..voice.tts import Speaker
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
 ASSETS = Path(__file__).parent.parent / "assets"
-MANIFEST = {
-    "name": "J.A.R.V.I.S.",
-    "short_name": "JARVIS",
-    "description": "Just A Rather Very Intelligent System",
-    "start_url": "/",
-    "display": "standalone",
-    "background_color": "#04080f",
-    "theme_color": "#04080f",
-    "icons": [
-        {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
-        {"src": "/icon.png", "sizes": "512x512", "type": "image/png"},
-    ],
-}
+ICONS = [
+    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/icon.png", "sizes": "512x512", "type": "image/png"},
+]
+
+
+def manifest_for(settings: Settings) -> dict[str, Any]:
+    study = settings.persona == "study"
+    return {
+        "name": settings.name,
+        "short_name": settings.name.replace(".", "")[:12],
+        "description": "Your voice study companion" if study else "Just A Rather Very Intelligent System",
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#0d0714" if study else "#04080f",
+        "theme_color": "#0d0714" if study else "#04080f",
+        "icons": ICONS,
+    }
 
 
 class Hub:
@@ -51,6 +56,10 @@ class Hub:
         self.clients: set[WebSocket] = set()
         self.pending: dict[str, asyncio.Future[bool]] = {}
         self.busy = False
+        self.unplayed: dict[WebSocket, int] = {}  # audio items each HUD has not finished playing yet
+        self.voice_paused = False  # the HUD can pause the machine's microphone
+        self.server_voice = False
+        self.language = "en" if jarvis.settings.language.startswith("en") else "it"
         jarvis.bus.subscribe(self.on_event)
         jarvis.approver = self.approve
 
@@ -63,18 +72,26 @@ class Hub:
                 dead.append(ws)
         for ws in dead:
             self.clients.discard(ws)
+            self.unplayed.pop(ws, None)
 
     async def on_event(self, event: Event) -> None:
         if event.type in ("state", "tool_end", "reminder", "session", "notice"):
             await self.broadcast(event.to_dict())
             if event.type == "reminder":
-                await self.speak_text(f"{self.jarvis.settings.user_name}, {event.data['message']}")
+                await self.speak_text(self.jarvis.settings.with_address(event.data["message"]))
 
     async def approve(self, tool: str, arguments: dict[str, Any]) -> bool:
         request_id = str(uuid.uuid4())
         fut: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
         self.pending[request_id] = fut
+        detail = str(arguments.get("command") or arguments.get("name") or arguments.get("target") or "")[:120]
+        question = (
+            f"Mi serve la tua conferma: {tool.replace('_', ' ')} {detail}. Procedo? Dimmi sì o no."
+            if self.language == "it"
+            else f"I need your confirmation: {tool.replace('_', ' ')} {detail}. Shall I go ahead? Yes or no?"
+        )
         await self.broadcast({"type": "approval_request", "id": request_id, "tool": tool, "input": arguments})
+        await self.speak_text(question)
         try:
             return await asyncio.wait_for(fut, timeout=90)
         except asyncio.TimeoutError:
@@ -88,6 +105,8 @@ class Hub:
             fut.set_result(allowed)
 
     async def speak_text(self, text: str) -> None:
+        for ws in list(self.clients):  # counted before synthesis, so the microphone waits for it
+            self.unplayed[ws] = self.unplayed.get(ws, 0) + 1
         try:
             audio = await self.speaker.synthesize(text)
         except Exception as exc:  # noqa: BLE001
@@ -100,11 +119,39 @@ class Hub:
         else:
             await self.broadcast({"type": "speak", "text": text})  # the browser falls back to speechSynthesis
 
+    def played(self, ws: WebSocket) -> None:
+        """A HUD finished playing one audio item."""
+        self.unplayed[ws] = max(0, self.unplayed.get(ws, 0) - 1)
+
+    @property
+    def quiet(self) -> bool:
+        return not any(n > 0 for ws, n in self.unplayed.items() if ws in self.clients)
+
+    async def wait_until_quiet(self, timeout: float = 180.0) -> None:
+        """Wait until every HUD has finished speaking, so the microphone doesn't hear the assistant itself."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while not self.quiet and loop.time() < deadline:
+            await asyncio.sleep(0.1)
+        if not self.quiet:  # a HUD that never reports back must not block the microphone forever
+            self.unplayed.clear()
+
     async def ask(self, text: str) -> None:
         if self.busy:
-            await self.broadcast({"type": "notice", "message": "One thing at a time, please."})
+            english = self.jarvis.settings.language.startswith("en")
+            await self.broadcast(
+                {
+                    "type": "notice",
+                    "message": "One thing at a time, please."
+                    if english
+                    else "Un attimo, sto ancora rispondendo.",
+                }
+            )
             return
         self.busy = True
+        self.language = (
+            guess_language(text) if self.jarvis.settings.language in ("", "auto") else self.language
+        )
         buffer = SentenceBuffer()
         speech: asyncio.Queue[str | None] = asyncio.Queue()
 
@@ -138,6 +185,7 @@ class Hub:
             with contextlib.suppress(Exception):
                 await worker
             self.busy = False
+            await self.broadcast({"type": "turn_done"})  # every sentence of this turn has been sent
 
 
 def create_app(
@@ -164,9 +212,9 @@ def create_app(
         if voice:
             from .voice import ServerVoice
 
-            state["voice"] = asyncio.create_task(
-                ServerVoice(state["hub"], settings).run(), name="jarvis-voice"
-            )
+            server_voice = ServerVoice(state["hub"], settings)
+            state["hub"].server_voice = server_voice.available() is None
+            state["voice"] = asyncio.create_task(server_voice.run(), name="jarvis-voice")
 
     async def _shutdown() -> None:
         for task in (state.get("voice"), state.get("brain_prep")):
@@ -178,7 +226,7 @@ def create_app(
             await state["jarvis"].stop()
 
     async def manifest(request: Request) -> JSONResponse:
-        return JSONResponse(MANIFEST, media_type="application/manifest+json")
+        return JSONResponse(manifest_for(settings), media_type="application/manifest+json")
 
     async def icon(request: Request) -> FileResponse:
         return FileResponse(ASSETS / "icon.png", media_type="image/png")
@@ -200,7 +248,9 @@ def create_app(
                 "model": j.brain.model,
                 "effort": settings.effort,
                 "state": j.bus.state.value,
-                "user_name": settings.user_name,
+                "user_name": settings.address,
+                "assistant": settings.name,
+                "persona": settings.persona,
                 "tools": j.registry.names() + [t["name"] for t in j.brain.server_tools],
                 "system": status_snapshot(),
             }
@@ -237,7 +287,13 @@ def create_app(
                 "type": "hello",
                 "greeting": j.greeting(),
                 "state": j.bus.state.value,
-                "user_name": settings.user_name,
+                "user_name": settings.address,
+                "assistant": settings.name,
+                "persona": settings.persona,
+                "language": settings.language,
+                "conversation": settings.conversation_mode,
+                "server_voice": hub.server_voice,
+                "voice_paused": hub.voice_paused,
                 "model": j.brain.model,
                 "transcript": transcript,
                 "reminders": [
@@ -256,13 +312,20 @@ def create_app(
                     hub.resolve(msg.get("id", ""), bool(msg.get("allowed")))
                 elif kind == "new_session":
                     j.brain.new_session()
-                    await hub.broadcast({"type": "session", "new": True})
+                    await hub.broadcast({"type": "session", "new": True, "manual": True})
                 elif kind == "greet":
                     await hub.speak_text(j.greeting())
+                    await websocket.send_json({"type": "turn_done"})
+                elif kind == "played":
+                    hub.played(websocket)
+                elif kind == "voice":
+                    hub.voice_paused = not bool(msg.get("listening", True))
+                    await hub.broadcast({"type": "voice", "listening": not hub.voice_paused})
         except WebSocketDisconnect:
             pass
         finally:
             hub.clients.discard(websocket)
+            hub.unplayed.pop(websocket, None)
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: Starlette):

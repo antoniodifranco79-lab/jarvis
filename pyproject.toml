@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jarvis-ai"
-version = "1.1.1"
-description = "J.A.R.V.I.S. - Just A Rather Very Intelligent System. A faithful, voice-first personal AI built on Claude."
+version = "1.2.0"
+description = "Aurora, a voice-first study companion (and J.A.R.V.I.S., the butler) built on Claude."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -30,7 +30,8 @@ dependencies = [
 [project.optional-dependencies]
 claude = ["anthropic>=2.7.0"]
 tts = ["edge-tts>=6.1"]
-server = ["jarvis-ai[claude,tts]", "zstandard>=0.22"]
+study = ["pypdf>=4.0"]
+server = ["jarvis-ai[claude,tts,study]", "zstandard>=0.22"]
 voice = [
   "edge-tts>=6.1",
   "sounddevice>=0.4.6",
@@ -44,7 +45,7 @@ vision = ["mss>=9.0", "pillow>=10.0", "opencv-python-headless>=4.9"]
 local = ["ddgs>=9.0"]
 app = ["pywebview>=5.0", "zstandard>=0.22"]
 dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff>=0.4", "anthropic>=2.7.0"]
-all = ["jarvis-ai[server,voice,vision,local,app,dev]"]
+all = ["jarvis-ai[server,voice,vision,local,app,study,dev]"]
 
 [project.scripts]
 jarvis = "jarvis.cli:main"

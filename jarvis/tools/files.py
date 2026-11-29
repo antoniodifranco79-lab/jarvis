@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+import zipfile
 from pathlib import Path
 
 from . import ToolContext
@@ -16,6 +18,29 @@ def resolve_in(root: Path, path: str) -> Path:
     if target != root and root not in target.parents:
         raise PermissionError(f"'{path}' is outside the workspace {root}")
     return target
+
+
+def extract_text(target: Path) -> str:
+    """Text of a workspace file: plain text, PDF (needs ``pypdf``) or Word ``.docx`` (standard library)."""
+    suffix = target.suffix.lower()
+    if suffix == ".pdf":
+        try:
+            from pypdf import PdfReader
+        except ImportError as exc:
+            raise RuntimeError("reading PDFs needs pypdf: pip install pypdf") from exc
+        reader = PdfReader(str(target))
+        pages = []
+        for number, page in enumerate(reader.pages, 1):
+            pages.append(f"[page {number}]\n{page.extract_text() or ''}")
+            if sum(len(p) for p in pages) > MAX_READ:
+                break
+        return "\n\n".join(pages)
+    if suffix == ".docx":
+        with zipfile.ZipFile(target) as zf:
+            xml = zf.read("word/document.xml").decode("utf-8", errors="replace")
+        xml = re.sub(r"</w:p>", "\n", xml)
+        return re.sub(r"<[^>]+>", "", xml).replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+    return target.read_text(encoding="utf-8", errors="replace")
 
 
 def register(registry: ToolRegistry, ctx: ToolContext) -> None:
@@ -48,7 +73,8 @@ def register(registry: ToolRegistry, ctx: ToolContext) -> None:
 
     @registry.tool()
     def read_file(path: str) -> ToolResult:
-        """Read a text file from the workspace. Call it when the user asks to open, read, summarise or check a file.
+        """Read a file from the workspace: text, Markdown, PDF or Word (.docx). Call it when the user asks to open,
+        read, summarise, explain or quiz them on a file (notes, slides exported to PDF, textbook chapters).
 
         Args:
             path: File path relative to the workspace root.
@@ -56,7 +82,7 @@ def register(registry: ToolRegistry, ctx: ToolContext) -> None:
         target = resolve_in(root, path)
         if not target.is_file():
             return ToolResult.error(f"No such file: {path}")
-        text = target.read_text(encoding="utf-8", errors="replace")
+        text = extract_text(target)
         if len(text) > MAX_READ:
             text = text[:MAX_READ] + f"\n… [truncated, {len(text) - MAX_READ} more characters]"
         return ToolResult(text)

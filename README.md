@@ -1,14 +1,41 @@
 <p align="center">
-  <strong style="font-size:1.6em">J.A.R.V.I.S.</strong><br>
-  <em>Just A Rather Very Intelligent System</em><br>
-  Un maggiordomo digitale fedele all'originale: voce, memoria, strumenti, HUD. Costruito su Claude.
+  <strong style="font-size:1.6em">Aurora</strong><br>
+  <em>La tua compagna di studio, a voce</em><br>
+  Le parli e basta: spiega, interroga, crea flashcard, ti tiene il tempo e ti incoraggia. Costruita su Claude.
 </p>
 
 ---
 
 **Italiano** · [English](#english)
 
-## Cos'è
+## Aurora: l'assistente di studio (predefinita)
+
+Aurora è il personaggio predefinito: una tutor personale con una voce femminile calda, morbida e un po' più bassa del normale (`it-IT-IsabellaNeural` in italiano, `en-US-AvaNeural` in inglese, leggermente rallentate), affascinante ma sempre concentrata sullo studio.
+
+**Le parli e basta.** Nessuna parola d'attivazione, nessun pulsante da tenere premuto:
+
+- **App desktop** (`jarvis app`): si apre la sfera, Aurora ti saluta e ascolta. Quando ha finito di rispondere ti ascolta di nuovo, finché non dici *"pausa"* o *"basta così"*; poi basta chiamarla per nome (*"Aurora, …"*). Toccare la sfera mette in pausa o riattiva il microfono, e la interrompe se sta parlando.
+- **Nel browser** (`jarvis serve`, poi Chrome o Edge su `http://127.0.0.1:8765`): tocca la sfera una volta e conversa. Tocca mentre parla per interromperla.
+- **Terminale** (`jarvis voice`): conversazione continua; `--wake` per chiamarla per nome ogni volta, `--push-to-talk` per premere Invio.
+- Il testo è facoltativo: il pulsante ☰ apre trascrizione e tastiera.
+
+**Cosa fa per te**
+
+| | |
+|---|---|
+| Spiegazioni | semplici prima, poi più a fondo; un esempio, poi una domanda per vedere se hai capito |
+| Interrogazioni | una domanda alla volta, ti dice se è giusto e corregge con gentilezza, tiene il punteggio (`record_quiz`) |
+| Flashcard | le crea da sola quando qualcosa va memorizzato; ripasso con ripetizione dilazionata SM-2 (`due_flashcards`, `grade_flashcard`) |
+| Sessioni di studio | Pomodoro a voce: "studiamo chimica per 25 minuti" → ti avvisa a fine blocco e a fine pausa |
+| Progressi | minuti per materia, precisione nei quiz, giorni consecutivi di studio, flashcard da ripassare (`study_stats`) |
+| I tuoi materiali | metti appunti, PDF e file Word in `~/jarvis-workspace`: li legge, li riassume e ti interroga su quelli |
+| Esami e scadenze | li ricorda e imposta promemoria; pianifica all'indietro dalla data dell'esame |
+
+Esempi: *"Interrogami sul capitolo 3 di diritto privato"* · *"Spiegami gli integrali come se avessi dodici anni"* · *"Facciamo un pomodoro di storia"* · *"Ripassiamo le flashcard di anatomia"* · *"Come sto andando questa settimana?"* · *"L'esame di analisi è il 15 febbraio"*.
+
+**Personalizzare**: `JARVIS_USER_NAME=Antonio` (altrimenti te lo chiede lei), `JARVIS_ASSISTANT_NAME` per cambiarle nome, `JARVIS_TTS_VOICE_IT=it-IT-ElsaNeural` per un'altra voce, `JARVIS_TTS_RATE` / `JARVIS_TTS_PITCH` per il tono, `JARVIS_TTS_ENGINE=elevenlabs` per una voce ancora più espressiva. Il maggiordomo originale resta disponibile con `JARVIS_PERSONA=jarvis`.
+
+## J.A.R.V.I.S., il maggiordomo (`JARVIS_PERSONA=jarvis`)
 
 Jarvis è un assistente personale che vive sul tuo computer. Lo chiami per nome, gli parli, e lui risponde con la calma e l'ironia britannica che conosci: ti chiama "Signore" (o come preferisci), controlla il meteo, cerca sul web, ricorda quello che gli dici, imposta promemoria e timer, legge e scrive file, esegue comandi (solo con il tuo permesso), controlla la casa, guarda lo schermo o la webcam e, soprattutto, non finge mai di aver fatto qualcosa che non ha fatto.
 
@@ -62,7 +89,7 @@ Al primo avvio l'app scarica da sola il motore AI (Ollama, 0,2-1,6 GB a seconda 
 
 ## Nel browser, senza installare nulla (tablet e Chromebook)
 
-La cartella `web/` è J.A.R.V.I.S. in versione web app: stessa interfaccia, voce dal browser, promemoria, meteo, calcoli, memoria, Wikipedia, e il modello linguistico (Qwen3 via WebLLM) che gira **dentro Chrome** grazie a WebGPU. Niente account, niente chiavi: al primo avvio scarica il modello (1-3 GB, una volta sola) e poi funziona anche offline.
+La cartella `web/` è Aurora in versione web app: voce femminile del browser, conversazione continua con un tocco sul microfono, promemoria, meteo, calcoli, memoria, Wikipedia, e il modello linguistico (Qwen3 via WebLLM) che gira **dentro Chrome** grazie a WebGPU. Niente account, niente chiavi: al primo avvio scarica il modello (1-3 GB, una volta sola) e poi funziona anche offline.
 
 Si pubblica con GitHub Pages (workflow `pages.yml`; in Settings > Pages scegliere come sorgente "GitHub Actions"): l'indirizzo diventa `https://<utente>.github.io/jarvis/`. Da Chrome su Android: "Aggiungi a schermata Home". Richiede Chrome aggiornato e Android 12 o più recente per WebGPU; senza WebGPU restano attivi gli strumenti.
 
@@ -156,13 +183,17 @@ Tutto si regola con variabili d'ambiente (o nel file `.env`), prefisso `JARVIS_`
 | `JARVIS_OLLAMA_URL` | `http://127.0.0.1:11434` | server Ollama |
 | `JARVIS_OLLAMA_NUM_CTX` | `16384` | finestra di contesto del modello locale |
 | `JARVIS_EFFORT` | `medium` | `low` per risposte più rapide, `high`/`xhigh` per compiti difficili |
-| `JARVIS_USER_NAME` | `Sir` | come ti chiama: `Signore`, il tuo nome… |
+| `JARVIS_PERSONA` | `study` | `study` (Aurora) o `jarvis` |
+| `JARVIS_ASSISTANT_NAME` | | vuoto = Aurora / J.A.R.V.I.S. |
+| `JARVIS_USER_NAME` | | il tuo nome; vuoto = Aurora te lo chiede, Jarvis dice "Sir" |
 | `JARVIS_LANGUAGE` | `auto` | `auto` = risponde nella tua lingua; `it`/`en` per forzarla |
 | `JARVIS_LOCATION` | | città predefinita per il meteo, es. `Milano, IT` |
 | `JARVIS_AUTO_APPROVE` | `false` | `true` esegue shell e app senza chiedere (attenzione) |
 | `JARVIS_WEB_SEARCH` / `JARVIS_WEB_FETCH` | `true` | ricerca e lettura web lato server Anthropic |
 | `JARVIS_TTS_ENGINE` | `edge` | `edge`, `elevenlabs`, `pyttsx3`, `none` |
-| `JARVIS_TTS_VOICE_EN` / `_IT` | `en-GB-RyanNeural` / `it-IT-DiegoNeural` | voci edge-tts |
+| `JARVIS_TTS_VOICE_IT` / `_EN` | `it-IT-IsabellaNeural` / `en-US-AvaNeural` | voci edge-tts (Jarvis: Diego / Ryan) |
+| `JARVIS_TTS_RATE` / `_PITCH` | `-6%` / `-3Hz` | ritmo e tono (Jarvis: `+5%` / `+0Hz`) |
+| `JARVIS_CONVERSATION_MODE` | `true` | parli e basta, senza parola d'attivazione |
 | `JARVIS_STT_MODEL` | `small` | dimensione whisper: `tiny`…`large-v3` |
 | `JARVIS_WAKE_WORD` | `hey_jarvis` | modello openWakeWord |
 | `JARVIS_HOME_ASSISTANT_URL` / `_TOKEN` | | abilita il tool domotico |
@@ -203,7 +234,7 @@ flowchart LR
 
 ```bash
 pip install -e ".[all]"
-pytest -q            # 34 test offline con un client Anthropic finto
+pytest -q            # 70 test offline con un client Anthropic finto
 ruff check jarvis tests
 docker compose up --build   # HUD in container (solo testo + voce nel browser)
 ```
@@ -218,6 +249,8 @@ docker compose up --build   # HUD in container (solo testo + voce nel browser)
 ---
 
 ## English
+
+**Aurora** (default persona) is a voice-first study companion: you just talk - no wake word - and she explains, quizzes you one question at a time, makes spaced-repetition flashcards, runs Pomodoro sessions and tracks your progress, in a warm female voice (`it-IT-IsabellaNeural` / `en-US-AvaNeural`). `JARVIS_PERSONA=jarvis` brings back the butler.
 
 **J.A.R.V.I.S.** is a faithful personal-AI butler built on Claude: a written-for-character persona, a streaming tool-using brain, persistent memory, a voice stack (wake word, local Whisper, free neural British voice) and an arc-reactor HUD.
 
@@ -236,6 +269,6 @@ or manually: `pip install -e ".[server,voice,vision]"`, copy `.env.example` to `
 
 **Tools**: date/time, weather, web search & fetch (Anthropic server tools), system diagnostics, shell (with approval), sandboxed files, reminders & timers, long-term memory, conversation search, calculator, RSS news, open URLs/apps, Home Assistant, screen & camera vision.
 
-**Design**: frozen per-session system prompt + append-only history (prompt-cache friendly, compatible with the history-editing check on current models), live clock in a per-turn context message, validated tool inputs with eager input streaming, server-side refusal fallbacks, session roll-over with a summary. Configuration via `JARVIS_*` environment variables (see `.env.example`). 34 offline tests (`pytest`).
+**Design**: frozen per-session system prompt + append-only history (prompt-cache friendly, compatible with the history-editing check on current models), live clock in a per-turn context message, validated tool inputs with eager input streaming, server-side refusal fallbacks, session roll-over with a summary. Configuration via `JARVIS_*` environment variables (see `.env.example`). 70 offline tests (`pytest`).
 
 MIT License.

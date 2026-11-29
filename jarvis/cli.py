@@ -61,18 +61,18 @@ async def _chat(args: argparse.Namespace) -> None:
         if event.type == "reminder":
             console.print(f"\n[bold yellow]⏰ {event.data['message']}[/bold yellow]")
             if speaker:
-                await speaker.speak(f"{settings.user_name}, a reminder: {event.data['message']}")
+                await speaker.speak(settings.with_address(event.data["message"]))
 
     jarvis.bus.subscribe(on_event)
     console.print(
         Panel(
-            f"[{JARVIS_STYLE}]J.A.R.V.I.S.[/] v{__version__} · model {settings.model} · effort {settings.effort}\n"
+            f"[{JARVIS_STYLE}]{settings.name}[/] v{__version__} · model {settings.active_model} · effort {settings.effort}\n"
             "Commands: /new (fresh conversation) · /memory · /reminders · /quit",
             border_style="cyan",
         )
     )
     hello = jarvis.greeting()
-    console.print(f"[{JARVIS_STYLE}]JARVIS ›[/] {hello}")
+    console.print(f"[{JARVIS_STYLE}]{settings.name} ›[/] {hello}")
     if speaker:
         await speaker.speak(hello)
     try:
@@ -96,7 +96,7 @@ async def _chat(args: argparse.Namespace) -> None:
             if text == "/reminders":
                 _print_reminders(jarvis.memory.pending_reminders())
                 continue
-            console.print(f"[{JARVIS_STYLE}]JARVIS ›[/] ", end="")
+            console.print(f"[{JARVIS_STYLE}]{settings.name} ›[/] ", end="")
             buffer: list[str] = []
             async for event in jarvis.brain.ask(text):
                 _print_event(event, buffer)
@@ -105,7 +105,7 @@ async def _chat(args: argparse.Namespace) -> None:
                 await speaker.speak("".join(buffer))
     finally:
         await jarvis.stop()
-    console.print(f"[{JARVIS_STYLE}]JARVIS ›[/] Goodbye, {settings.user_name}.")
+    console.print(f"[{JARVIS_STYLE}]{settings.name} ›[/] " + settings.with_address("goodbye."))
 
 
 async def _ask(args: argparse.Namespace) -> None:
@@ -129,7 +129,7 @@ async def _voice(args: argparse.Namespace) -> None:
     settings = get_settings()
     jarvis = Jarvis(settings, mode="voice")
     await jarvis.start()
-    loop = VoiceLoop(jarvis, push_to_talk=args.push_to_talk)
+    loop = VoiceLoop(jarvis, push_to_talk=args.push_to_talk, conversation=False if args.wake else None)
     try:
         await loop.run()
     finally:
@@ -144,7 +144,7 @@ def _serve(args: argparse.Namespace) -> None:
     settings = get_settings()
     host = args.host or settings.host
     port = args.port or settings.port
-    console.print(Panel(f"[{JARVIS_STYLE}]J.A.R.V.I.S. HUD[/] → http://{host}:{port}", border_style="cyan"))
+    console.print(Panel(f"[{JARVIS_STYLE}]{settings.name}[/] → http://{host}:{port}", border_style="cyan"))
     uvicorn.run(create_app(settings, voice=args.voice), host=host, port=port, log_level="info")
 
 
@@ -308,9 +308,10 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("text", nargs="+")
     ask.set_defaults(func=lambda a: asyncio.run(_ask(a)))
 
-    voice = sub.add_parser("voice", help="hands-free: wake word, microphone, speech")
+    voice = sub.add_parser("voice", help="hands-free: just talk (conversation mode), microphone, speech")
+    voice.add_argument("--push-to-talk", action="store_true", help="press Enter before each sentence instead")
     voice.add_argument(
-        "--push-to-talk", action="store_true", help="press Enter instead of saying the wake word"
+        "--wake", action="store_true", help="wait for the assistant's name before each conversation"
     )
     voice.set_defaults(func=lambda a: asyncio.run(_voice(a)))
 

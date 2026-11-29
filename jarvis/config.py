@@ -103,6 +103,11 @@ class Settings:
     """Every knob Jarvis exposes. Environment variables are prefixed with ``JARVIS_``;
     ``ANTHROPIC_API_KEY`` is read by the Anthropic SDK itself."""
 
+    # --- character ---
+    # study = Aurora, a warm voice-first study companion (default); jarvis = the original British butler
+    persona: Literal["study", "jarvis"] = "study"
+    assistant_name: str = ""  # empty = the persona's own name (Aurora / J.A.R.V.I.S.)
+
     # --- brain ---
     provider: Literal["auto", "anthropic", "ollama"] = "auto"
     model: str = "claude-opus-5-5"
@@ -112,7 +117,7 @@ class Settings:
     ollama_think: bool = False
     effort: Effort = "medium"
     max_tokens: int = 16000
-    user_name: str = "Sir"
+    user_name: str = ""  # how the assistant addresses you; empty = your name is not used ("Sir" for jarvis)
     user_full_name: str = ""
     language: str = "auto"
     location: str = ""
@@ -134,18 +139,21 @@ class Settings:
 
     # --- voice ---
     tts_engine: Literal["edge", "elevenlabs", "pyttsx3", "none"] = "edge"
-    tts_voice_en: str = "en-GB-RyanNeural"
-    tts_voice_it: str = "it-IT-DiegoNeural"
-    tts_rate: str = "+5%"
+    tts_voice_en: str = ""  # empty = the persona's voice (en-US-AvaNeural / en-GB-RyanNeural)
+    tts_voice_it: str = ""  # empty = the persona's voice (it-IT-IsabellaNeural / it-IT-DiegoNeural)
+    tts_rate: str = ""  # empty = persona default ("-6%" soft and unhurried / "+5%")
+    tts_pitch: str = ""  # empty = persona default ("-3Hz" a touch lower and warmer / "+0Hz")
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = ""
     stt_model: str = "small"
     stt_device: str = "auto"
     wake_word: str = "hey_jarvis"
+    # conversation = no wake word at all: just talk, and the assistant listens again after every answer
+    conversation_mode: bool = True
     wake_threshold: float = 0.5
     mic_device: int | None = None
     record_max_seconds: float = 15.0
-    record_silence_seconds: float = 1.0
+    record_silence_seconds: float = 1.2
 
     # --- HUD server / desktop app ---
     host: str = "127.0.0.1"
@@ -173,6 +181,39 @@ class Settings:
                 values[f.name] = _coerce(f.name, hints[f.name], raw)
         values.update(overrides)
         return cls(**values)
+
+    # ------------------------------------------------------------------ persona-derived defaults
+    @property
+    def name(self) -> str:
+        """The assistant's own name."""
+        return self.assistant_name.strip() or ("Aurora" if self.persona == "study" else "J.A.R.V.I.S.")
+
+    @property
+    def address(self) -> str:
+        """How the assistant addresses the user ('' = no form of address)."""
+        return self.user_name.strip() or ("Sir" if self.persona == "jarvis" else "")
+
+    def with_address(self, text: str) -> str:
+        """Prefix ``text`` with the user's form of address when there is one: "Marco, time's up"."""
+        return f"{self.address}, {text}" if self.address else text[:1].upper() + text[1:]
+
+    @property
+    def voice_en(self) -> str:
+        return self.tts_voice_en or ("en-US-AvaNeural" if self.persona == "study" else "en-GB-RyanNeural")
+
+    @property
+    def voice_it(self) -> str:
+        return self.tts_voice_it or (
+            "it-IT-IsabellaNeural" if self.persona == "study" else "it-IT-DiegoNeural"
+        )
+
+    @property
+    def speech_rate(self) -> str:
+        return self.tts_rate or ("-6%" if self.persona == "study" else "+5%")
+
+    @property
+    def speech_pitch(self) -> str:
+        return self.tts_pitch or ("-3Hz" if self.persona == "study" else "+0Hz")
 
     @property
     def news_feed_list(self) -> list[str]:
