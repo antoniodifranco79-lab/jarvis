@@ -179,3 +179,18 @@ def test_whisper_wake_fallback_matches_name():
     assert WhisperWakeListener.heard_name(" Hey Jarvis, che ore sono?")
     assert WhisperWakeListener.heard_name("ehi giarvis")
     assert not WhisperWakeListener.heard_name("buongiorno a tutti")
+
+
+def test_calculator_refuses_runaway_functions():
+    with pytest.raises(ValueError):
+        safe_eval("factorial(10**7)")
+    assert safe_eval("factorial(10)") == 3628800
+
+
+def test_naive_reminder_time_is_read_in_the_users_time_zone():
+    from zoneinfo import ZoneInfo
+
+    due = parse_when("2026-12-01T10:00:00", 0, tz="Asia/Tokyo")
+    expected = datetime(2026, 12, 1, 10, 0, tzinfo=ZoneInfo("Asia/Tokyo")).astimezone().replace(tzinfo=None)
+    assert due == expected
+    assert parse_when("2026-12-01T10:00:00", 0) == datetime(2026, 12, 1, 10, 0)

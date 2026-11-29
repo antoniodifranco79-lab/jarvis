@@ -1,5 +1,6 @@
-"""Text-to-speech. Default engine: Microsoft Edge neural voices (free, no key) - ``en-GB-RyanNeural``
-is the closest thing to the original. ElevenLabs and the offline pyttsx3 engine are alternatives."""
+"""Text-to-speech. Default engine: Microsoft Edge neural voices (free, no key). The study persona speaks
+with ``it-IT-IsabellaNeural`` / ``en-US-AvaNeural``, slightly slower and lower for a warm, velvety tone;
+the Jarvis persona keeps ``en-GB-RyanNeural``. ElevenLabs and the offline pyttsx3 engine are alternatives."""
 
 from __future__ import annotations
 
@@ -58,6 +59,33 @@ async def play_file(path: Path) -> None:
     await proc.wait()
 
 
+FEMALE_HINTS = re.compile(
+    r"\b(female|woman|elsa|isabella|alice|federica|paola|zira|hazel|susan|samantha|victoria|karen|"
+    r"serena|sonia|ava|aria|jenny)\b"
+)
+
+
+def pick_offline_voice(voices, persona: str) -> str | None:
+    """Choose a system voice id for pyttsx3: a female voice (Italian first) for the study persona,
+    a British male voice for Jarvis."""
+
+    def describe(v) -> str:
+        gender = str(getattr(v, "gender", "") or "")
+        langs = " ".join(str(x) for x in (getattr(v, "languages", None) or []))
+        return f"{v.name} {v.id} {gender} {langs}".lower()
+
+    voices = list(voices or [])
+    if persona == "study":
+        female = [v for v in voices if FEMALE_HINTS.search(describe(v))]
+        female.sort(key=lambda v: 0 if re.search(r"ital|\bit[-_]", describe(v)) else 1)
+        return female[0].id if female else None
+    for v in voices:
+        d = describe(v)
+        if "english" in d and ("gb" in d or "british" in d):
+            return v.id
+    return None
+
+
 class Speaker:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -66,7 +94,7 @@ class Speaker:
 
     def voice_for(self, text: str, language: str | None = None) -> str:
         lang = language or guess_language(text)
-        return self.settings.tts_voice_it if lang.startswith("it") else self.settings.tts_voice_en
+        return self.settings.voice_it if lang.startswith("it") else self.settings.voice_en
 
     async def synthesize(self, text: str, language: str | None = None) -> bytes | None:
         """Return MP3 bytes (or None when the engine speaks directly / is disabled)."""
@@ -77,7 +105,10 @@ class Speaker:
             import edge_tts
 
             communicate = edge_tts.Communicate(
-                text, self.voice_for(text, language), rate=self.settings.tts_rate
+                text,
+                self.voice_for(text, language),
+                rate=self.settings.speech_rate,
+                pitch=self.settings.speech_pitch,
             )
             chunks = bytearray()
             async for chunk in communicate.stream():
@@ -95,7 +126,11 @@ class Speaker:
                 r = await client.post(
                     f"https://api.elevenlabs.io/v1/text-to-speech/{self.settings.elevenlabs_voice_id}",
                     headers={"xi-api-key": self.settings.elevenlabs_api_key, "accept": "audio/mpeg"},
-                    json={"text": text, "model_id": "eleven_multilingual_v2"},
+                    json={
+                        "text": text,
+                        "model_id": "eleven_multilingual_v2",
+                        "voice_settings": {"stability": 0.45, "similarity_boost": 0.8, "style": 0.35},
+                    },
                 )
                 r.raise_for_status()
                 return r.content
@@ -127,11 +162,10 @@ class Speaker:
 
         if self._pyttsx is None:
             self._pyttsx = pyttsx3.init()
-            for voice in self._pyttsx.getProperty("voices"):
-                if "english" in voice.name.lower() and (
-                    "gb" in voice.id.lower() or "british" in voice.name.lower()
-                ):
-                    self._pyttsx.setProperty("voice", voice.id)
-                    break
+            voice_id = pick_offline_voice(self._pyttsx.getProperty("voices"), self.settings.persona)
+            if voice_id:
+                self._pyttsx.setProperty("voice", voice_id)
+            if self.settings.persona == "study":
+                self._pyttsx.setProperty("rate", 165)
         self._pyttsx.say(text)
         self._pyttsx.runAndWait()

@@ -73,6 +73,7 @@ async def test_event_bus_state_and_queues():
 
 
 def test_persona_prompt(settings):
+    settings.persona = "jarvis"
     settings.user_name = "Signore"
     settings.language = "it"
     prompt = build_system_prompt(settings, mode="voice")
@@ -84,6 +85,7 @@ def test_persona_prompt(settings):
 
 
 def test_greeting(settings):
+    settings.persona = "jarvis"
     hello = greeting(settings, now=datetime(2026, 1, 1, 8, 0), language="en")
     assert hello.startswith("Good morning, Sir")
     ciao = greeting(settings, now=datetime(2026, 1, 1, 21, 0), language="it")

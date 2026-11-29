@@ -45,6 +45,30 @@ CREATE TABLE IF NOT EXISTS reminders (
     created_at TEXT NOT NULL,
     fired INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS flashcards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    deck TEXT NOT NULL DEFAULT 'generale',
+    front TEXT NOT NULL,
+    back TEXT NOT NULL,
+    ease REAL NOT NULL DEFAULT 2.5,
+    interval_days REAL NOT NULL DEFAULT 0,
+    reps INTEGER NOT NULL DEFAULT 0,
+    lapses INTEGER NOT NULL DEFAULT 0,
+    due_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_review TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_flashcards_due ON flashcards(due_at);
+CREATE TABLE IF NOT EXISTS study_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,              -- focus | quiz | review
+    subject TEXT NOT NULL,
+    minutes REAL NOT NULL DEFAULT 0,
+    correct INTEGER,
+    total INTEGER,
+    notes TEXT,
+    at TEXT NOT NULL
+);
 """
 
 
@@ -60,6 +84,49 @@ class Session:
     started_at: datetime
     last_at: datetime
     summary: str | None = None
+
+
+@dataclass
+class Flashcard:
+    id: int
+    deck: str
+    front: str
+    back: str
+    ease: float
+    interval_days: float
+    reps: int
+    lapses: int
+    due_at: datetime
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "deck": self.deck,
+            "front": self.front,
+            "back": self.back,
+            "due_at": self.due_at.isoformat(timespec="minutes"),
+            "interval_days": round(self.interval_days, 1),
+            "reps": self.reps,
+        }
+
+
+def schedule_review(card: Flashcard, grade: int, now: datetime | None = None) -> Flashcard:
+    """SM-2 spaced repetition. ``grade``: 0-2 forgotten, 3 hard, 4 good, 5 easy.
+    A forgotten card comes back in ten minutes (same session) and restarts its interval ladder."""
+    now = now or datetime.now()
+    grade = max(0, min(5, int(grade)))
+    ease = max(1.3, card.ease + 0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02))
+    if grade < 3:
+        reps, lapses, interval = 0, card.lapses + 1, 0.0
+        due = now + timedelta(minutes=10)
+    else:
+        reps = card.reps + 1
+        interval = 1.0 if reps == 1 else 6.0 if reps == 2 else card.interval_days * ease
+        if grade == 3:
+            interval = max(1.0, interval * 0.8)
+        lapses = card.lapses
+        due = now + timedelta(days=interval)
+    return Flashcard(card.id, card.deck, card.front, card.back, ease, interval, reps, lapses, due)
 
 
 @dataclass
@@ -267,3 +334,146 @@ class Memory:
             cur = self._conn.execute("DELETE FROM reminders WHERE id=? AND fired=0", (reminder_id,))
             self._conn.commit()
             return cur.rowcount > 0
+
+    # ------------------------------------------------------------------ flashcards
+    def _row_card(self, r: sqlite3.Row) -> Flashcard:
+        return Flashcard(
+            r["id"],
+            r["deck"],
+            r["front"],
+            r["back"],
+            r["ease"],
+            r["interval_days"],
+            r["reps"],
+            r["lapses"],
+            datetime.fromisoformat(r["due_at"]),
+        )
+
+    def add_flashcard(self, front: str, back: str, deck: str = "generale") -> Flashcard:
+        now = _now()
+        deck = (deck or "generale").strip().lower()
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO flashcards(deck, front, back, due_at, created_at) VALUES (?,?,?,?,?)",
+                (deck, front.strip(), back.strip(), now, now),
+            )
+            self._conn.commit()
+            return self.get_flashcard(int(cur.lastrowid))  # type: ignore[return-value,arg-type]
+
+    def get_flashcard(self, card_id: int) -> Flashcard | None:
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM flashcards WHERE id=?", (card_id,)).fetchone()
+        return self._row_card(row) if row else None
+
+    def due_flashcards(self, deck: str = "", limit: int = 10, now: datetime | None = None) -> list[Flashcard]:
+        when = (now or datetime.now()).isoformat(timespec="seconds")
+        sql, params = "SELECT * FROM flashcards WHERE due_at <= ?", [when]
+        if deck.strip():
+            sql += " AND deck = ?"
+            params.append(deck.strip().lower())
+        sql += " ORDER BY due_at, id LIMIT ?"
+        params.append(limit)
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+        return [self._row_card(r) for r in rows]
+
+    def review_flashcard(self, card_id: int, grade: int, now: datetime | None = None) -> Flashcard | None:
+        card = self.get_flashcard(card_id)
+        if card is None:
+            return None
+        nxt = schedule_review(card, grade, now)
+        with self._lock:
+            self._conn.execute(
+                "UPDATE flashcards SET ease=?, interval_days=?, reps=?, lapses=?, due_at=?, last_review=? WHERE id=?",
+                (
+                    nxt.ease,
+                    nxt.interval_days,
+                    nxt.reps,
+                    nxt.lapses,
+                    nxt.due_at.isoformat(timespec="seconds"),
+                    _now(),
+                    card_id,
+                ),
+            )
+            self._conn.commit()
+        return nxt
+
+    def delete_flashcard(self, card_id: int) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM flashcards WHERE id=?", (card_id,))
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    def decks(self, now: datetime | None = None) -> list[dict[str, Any]]:
+        when = (now or datetime.now()).isoformat(timespec="seconds")
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT deck, COUNT(*) AS cards, SUM(CASE WHEN due_at <= ? THEN 1 ELSE 0 END) AS due "
+                "FROM flashcards GROUP BY deck ORDER BY deck",
+                (when,),
+            ).fetchall()
+        return [{"deck": r["deck"], "cards": r["cards"], "due": r["due"] or 0} for r in rows]
+
+    # ------------------------------------------------------------------ study log
+    def log_study(
+        self,
+        kind: str,
+        subject: str,
+        minutes: float = 0,
+        correct: int | None = None,
+        total: int | None = None,
+        notes: str = "",
+        at: datetime | None = None,
+    ) -> int:
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO study_log(kind, subject, minutes, correct, total, notes, at) VALUES (?,?,?,?,?,?,?)",
+                (
+                    kind,
+                    (subject or "generale").strip().lower(),
+                    float(minutes),
+                    correct,
+                    total,
+                    notes,
+                    (at or datetime.now()).isoformat(timespec="seconds"),
+                ),
+            )
+            self._conn.commit()
+            return int(cur.lastrowid)  # type: ignore[arg-type]
+
+    def study_stats(self, days: int = 7, now: datetime | None = None) -> dict[str, Any]:
+        now = now or datetime.now()
+        since = (now - timedelta(days=days)).isoformat(timespec="seconds")
+        with self._lock:
+            per_subject = self._conn.execute(
+                "SELECT subject, SUM(minutes) AS minutes, SUM(COALESCE(correct,0)) AS correct, "
+                "SUM(COALESCE(total,0)) AS total FROM study_log WHERE at >= ? GROUP BY subject ORDER BY minutes DESC",
+                (since,),
+            ).fetchall()
+            day_rows = self._conn.execute("SELECT DISTINCT substr(at,1,10) AS d FROM study_log").fetchall()
+        studied_days = {r["d"] for r in day_rows}
+        streak, day = 0, now.date()
+        if (
+            day.isoformat() not in studied_days
+        ):  # today not done yet: the streak is still alive from yesterday
+            day -= timedelta(days=1)
+        while day.isoformat() in studied_days:
+            streak += 1
+            day -= timedelta(days=1)
+        subjects = [
+            {
+                "subject": r["subject"],
+                "minutes": round(r["minutes"] or 0),
+                "quiz_accuracy": (f"{round(100 * r['correct'] / r['total'])}%" if r["total"] else None),
+            }
+            for r in per_subject
+        ]
+        decks = self.decks(now)
+        return {
+            "period_days": days,
+            "total_minutes": sum(s["minutes"] for s in subjects),
+            "subjects": subjects,
+            "streak_days": streak,
+            "flashcards": sum(d["cards"] for d in decks),
+            "flashcards_due": sum(d["due"] for d in decks),
+        }

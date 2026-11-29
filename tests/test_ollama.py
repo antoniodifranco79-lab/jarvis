@@ -40,6 +40,7 @@ def local_settings(tmp_path) -> Settings:
         provider="ollama",
         ollama_model="qwen3:8b",
         user_name="Sir",
+        persona="jarvis",
     )  # type: ignore[call-arg]
 
 
@@ -120,7 +121,7 @@ async def test_brain_round_trip_on_ollama(local_settings):
     assert jarvis.brain.server_tools == [] and "web_search" in jarvis.registry.names()
     events = await collect(jarvis, "what is 2 plus 2")
     assert [e["type"] for e in events] == ["text", "tool_start", "tool_end", "text", "text", "final"]
-    assert events[-1]["text"] == "One moment.Four, Sir."
+    assert events[-1]["text"] == "One moment. Four, Sir."
     first, second = requests
     assert first["model"] == "qwen3:8b" and first["stream"] is True and first["options"]["num_ctx"] == 16384
     assert first["messages"][0]["role"] == "system" and "J.A.R.V.I.S." in first["messages"][0]["content"]

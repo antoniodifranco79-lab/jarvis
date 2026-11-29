@@ -18,6 +18,14 @@ CHUNK = 1280  # 80 ms at 16 kHz, what openWakeWord expects
 WAKE_WORDS = ("jarvis", "jarvi", "jervis", "giarvis", "charvis", "jarves", "dervis")
 
 
+def wake_names(settings: Settings) -> tuple[str, ...]:
+    """Words that wake the assistant: its own name (and, for Jarvis, the usual mishearings)."""
+    own = settings.name.lower().replace(".", "").strip()
+    if settings.persona == "jarvis" or own == "jarvis":
+        return WAKE_WORDS
+    return (own,)
+
+
 def openwakeword_available() -> bool:
     try:
         import openwakeword  # noqa: F401
@@ -91,9 +99,13 @@ class WhisperWakeListener:
         return self._model
 
     @staticmethod
-    def heard_name(text: str) -> bool:
+    def heard_name(text: str, names: tuple[str, ...] = WAKE_WORDS) -> bool:
         text = text.lower()
-        return any(word in text for word in WAKE_WORDS)
+        return any(word in text for word in names)
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        return wake_names(self.settings)
 
     def wait_for_wake(self) -> float:
         import numpy as np
@@ -119,7 +131,7 @@ class WhisperWakeListener:
                     continue  # nobody is talking: don't burn CPU
                 segments, _ = model.transcribe(audio, beam_size=1, without_timestamps=True, vad_filter=False)
                 text = " ".join(s.text for s in segments)
-                if self.heard_name(text):
+                if self.heard_name(text, self.names):
                     return 1.0
 
 
@@ -128,8 +140,12 @@ class WakeWordListener:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        # openWakeWord only ships "hey jarvis": any other name is listened for with Whisper
+        jarvis_name = "jarvis" in settings.name.lower().replace(".", "")
         self._impl = (
-            OpenWakeWordListener(settings) if openwakeword_available() else WhisperWakeListener(settings)
+            OpenWakeWordListener(settings)
+            if openwakeword_available() and jarvis_name
+            else WhisperWakeListener(settings)
         )
         log.info("wake word engine: %s", self.engine)
 

@@ -1,7 +1,11 @@
-"""Hands-free voice inside the HUD server: wake word and microphone on the machine, speech through the HUD.
+"""Hands-free voice inside the HUD server: microphone on the machine, speech through the HUD.
 
 Used by ``jarvis app`` and ``jarvis serve --voice``. Everything heard goes through ``Hub.ask`` so the
 window shows the transcript and plays the answer.
+
+Conversation mode (the default) needs no wake word: the assistant listens, answers, waits until the HUD
+has finished speaking (so it never hears itself), and listens again. "Pausa" / "pause" puts it to sleep
+until it is called by name; the HUD's orb can also pause and resume the microphone.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ class ServerVoice:
         self.jarvis = hub.jarvis
         self._wake = None
         self._transcriber = None
+        self.awake = settings.conversation_mode
 
     def available(self) -> str | None:
         """None when the voice stack can be used, else the reason it can't."""
@@ -32,36 +37,93 @@ class ServerVoice:
             return f"voice stack not installed ({exc.name}); pip install 'jarvis-ai[voice]'"
         return None
 
+    async def _record(self, wait_seconds: float):
+        from ..voice.audio import record_async
+
+        return await record_async(
+            max_seconds=self.settings.record_max_seconds,
+            silence_seconds=self.settings.record_silence_seconds,
+            device=self.settings.mic_device,
+            wait_seconds=wait_seconds,
+        )
+
+    async def _ask(self, text: str) -> None:
+        """Run a turn; if it stops to ask for approval, take the yes/no from the microphone too."""
+        from ..voice.loop import YES
+
+        turn = asyncio.create_task(self.hub.ask(text))
+        while not turn.done():
+            if self.hub.pending and self.hub.quiet and not self.hub.voice_paused:
+                await self.jarvis.bus.set_state(State.LISTENING)
+                answer, _ = await self._transcriber.transcribe_async(await self._record(wait_seconds=8.0))
+                pending = list(self.hub.pending)
+                if answer.strip() and pending:
+                    allowed = bool(YES.search(answer))
+                    await self.hub.broadcast({"type": "user", "text": answer.strip()})
+                    self.hub.resolve(pending[0], allowed)
+                continue
+            await asyncio.sleep(0.2)
+        await turn
+
     async def run(self) -> None:
         reason = self.available()
         if reason:
             log.warning("hands-free voice disabled: %s", reason)
             return
-        from ..voice.audio import chime, record_async
+        from ..voice.audio import chime
+        from ..voice.loop import GOODBYE
         from ..voice.stt import Transcriber
-        from ..voice.wakeword import WakeWordListener
+        from ..voice.wakeword import WakeWordListener, wake_names
 
-        self._wake = WakeWordListener(self.settings)
         self._transcriber = Transcriber(self.settings)
-        log.info("hands-free voice on: say '%s'", self.settings.wake_word.replace("_", " "))
+        names = " / ".join(wake_names(self.settings)[:1])
+        if self.settings.conversation_mode:
+            log.info("hands-free voice on: conversation mode, just talk")
+        else:
+            log.info("hands-free voice on: say '%s'", names)
         failures = 0
         while True:
             try:
-                await self.jarvis.bus.set_state(State.IDLE)
-                await self._wake.wait_async()
-                chime()
-                await self.jarvis.bus.set_state(State.LISTENING)
-                audio = await record_async(
-                    max_seconds=self.settings.record_max_seconds,
-                    silence_seconds=self.settings.record_silence_seconds,
-                    device=self.settings.mic_device,
-                )
+                if self.hub.voice_paused or self.hub.busy:
+                    await asyncio.sleep(0.3)
+                    continue
+                await self.hub.wait_until_quiet()
+                if self.awake:
+                    await self.jarvis.bus.set_state(State.LISTENING)
+                    audio = await self._record(wait_seconds=20.0)
+                else:
+                    await self.jarvis.bus.set_state(State.IDLE)
+                    if self._wake is None:
+                        self._wake = WakeWordListener(self.settings)
+                    await self._wake.wait_async()
+                    if self.hub.voice_paused:
+                        continue
+                    chime()
+                    await self.jarvis.bus.set_state(State.LISTENING)
+                    audio = await self._record(wait_seconds=6.0)
+                    self.awake = self.settings.conversation_mode
+                if self.hub.voice_paused:  # paused from the HUD while we were listening
+                    continue
+                if audio is None or getattr(audio, "size", 0) == 0:
+                    if self.jarvis.bus.state == State.LISTENING:
+                        await self.jarvis.bus.set_state(State.IDLE)
+                    continue
                 await self.jarvis.bus.set_state(State.TRANSCRIBING)
                 text, _lang = await self._transcriber.transcribe_async(audio)
-                if not text.strip():
+                text = text.strip()
+                if not text:
                     await self.jarvis.bus.set_state(State.IDLE)
                     continue
-                await self.hub.ask(text.strip())
+                if self.settings.conversation_mode and GOODBYE.search(text):
+                    self.awake = False
+                    await self.hub.broadcast({"type": "user", "text": text})
+                    await self.hub.speak_text(
+                        "Mi metto in pausa: chiamami per nome quando vuoi."
+                        if not self.settings.language.startswith("en")
+                        else "I'll pause. Call my name when you need me."
+                    )
+                    continue
+                await self._ask(text)
                 failures = 0
             except asyncio.CancelledError:
                 raise

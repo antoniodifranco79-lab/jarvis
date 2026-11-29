@@ -18,8 +18,8 @@ def make_app(settings):
 
 def test_routes(settings):
     with TestClient(make_app(settings)) as c:
-        assert "J.A.R.V.I.S." in c.get("/").text
-        assert c.get("/manifest.webmanifest").json()["name"] == "J.A.R.V.I.S."
+        assert "Aurora" in c.get("/").text
+        assert c.get("/manifest.webmanifest").json()["name"] == "Aurora"
         assert c.get("/icon.png").headers["content-type"] == "image/png"
         assert c.get("/favicon.ico").status_code == 200
         status = c.get("/api/status").json()

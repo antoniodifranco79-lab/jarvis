@@ -21,6 +21,7 @@ _OPS = {
 }
 _NAMES = {name: getattr(math, name) for name in dir(math) if not name.startswith("_")}
 _NAMES.update({"abs": abs, "round": round, "min": min, "max": max, "sum": sum})
+_HEAVY = {"factorial", "comb", "perm", "lcm", "gcd"}
 
 
 def safe_eval(expression: str) -> float | int:
@@ -44,7 +45,12 @@ def safe_eval(expression: str) -> float | int:
         if isinstance(node, ast.Name) and node.id in _NAMES and not callable(_NAMES[node.id]):
             return _NAMES[node.id]
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _NAMES:
-            return _NAMES[node.func.id](*[ev(a) for a in node.args])
+            args = [ev(a) for a in node.args]
+            if node.func.id in _HEAVY and any(isinstance(a, (int, float)) and abs(a) > 5000 for a in args):
+                raise ValueError(
+                    f"{node.func.id} argument too large"
+                )  # factorial(10**7) would hang the thread
+            return _NAMES[node.func.id](*args)
         if isinstance(node, (ast.Tuple, ast.List)):
             return [ev(e) for e in node.elts]
         raise ValueError(f"unsupported expression: {ast.dump(node)[:60]}")

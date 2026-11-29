@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
@@ -262,6 +261,7 @@ class Brain:
             if rounds > MAX_TOOL_ROUNDS:
                 yield {"type": "error", "message": "Too many tool rounds; stopping here."}
                 break
+            round_started = False
             try:
                 async with self.client.beta.messages.stream(
                     **self.request_params(), messages=messages
@@ -269,11 +269,20 @@ class Brain:
                     async for event in stream:
                         etype = getattr(event, "type", None)
                         if etype == "text":
-                            if not event.text:
+                            delta = event.text
+                            if not delta:
                                 continue
-                            spoken.append(event.text)
-                            await self.bus.publish("text", text=event.text)
-                            yield {"type": "text", "text": event.text}
+                            if (
+                                not round_started
+                                and spoken
+                                and not spoken[-1][-1:].isspace()
+                                and not delta[:1].isspace()
+                            ):
+                                delta = " " + delta  # text from a new round (after a tool) is a new sentence
+                            round_started = True
+                            spoken.append(delta)
+                            await self.bus.publish("text", text=delta)
+                            yield {"type": "text", "text": delta}
                         elif etype == "content_block_start":
                             block = event.content_block
                             if block.type in ("tool_use", "server_tool_use"):
@@ -399,10 +408,8 @@ class Brain:
     async def _run_tool(self, tool_use: Any):
         tool = self.registry.get(tool_use.name)
         if tool and tool.dangerous and not self.settings.auto_approve:
+            # the approver (HUD, voice loop, terminal) does the asking; this only drives the status display
             await self.bus.set_state(State.AWAITING_APPROVAL, tool=tool_use.name)
-            await self.bus.publish(
-                "approval_request", id=str(uuid.uuid4()), tool=tool_use.name, input=tool_use.input
-            )
         return await self.registry.execute(
             tool_use.name,
             tool_use.input,

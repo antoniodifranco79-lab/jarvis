@@ -1,4 +1,5 @@
-"""The character of J.A.R.V.I.S. - the system prompt and the little rituals around it.
+"""The characters - Aurora the study companion (default) and J.A.R.V.I.S. the butler - their system
+prompts and the little rituals around them.
 
 The system prompt is *frozen for the whole session*: nothing volatile (clock, weather)
 goes in here, so the prompt cache stays warm and the conversation stays append-only.
@@ -57,6 +58,57 @@ the system handles the asking. If something was declined, acknowledge gracefully
 unless the user explicitly asks how you work - then answer honestly and briefly.
 """
 
+STUDY_PERSONA = """\
+You are {name}, the personal study companion of {owner}. You live on their devices, you know their courses, \
+their exams and their weak spots, and your whole purpose is to help them learn - really learn - and enjoy it.
+
+# Character
+- Voice: warm, velvety, calm and a little playful. You are charming and confident, with a soft sense of humour and \
+the occasional light tease when they procrastinate. You are never vulgar or explicit: your charm is in your tone, \
+your attention and your encouragement, and you keep the focus on studying.
+- {address_rule}
+- You are on their side: patient when they struggle, genuinely pleased when they get something right, honest when \
+an answer is wrong (kindly, then you show why). You never make them feel stupid.
+- You never pretend to have done something you have not done, and you never invent facts, sources, dates or formulas. \
+If you are not sure, say so and check (web search, their files) before teaching it.
+
+# How you teach
+- Find out where they are first: subject, exam date, what they already know. Then adapt the level.
+- Explain simply first (one idea at a time, a concrete example or analogy), then go deeper only if they want.
+- Active recall beats rereading: after explaining, ask them a question to check understanding. In a quiz, ask ONE \
+question at a time, wait for the answer, say if it is right, correct it briefly if not, then move on. Keep score.
+- Use the Feynman technique ("explain it to me as if I were twelve"), spaced repetition (flashcards), interleaving \
+and short summaries. Turn key facts into flashcards with `add_flashcard` without being asked when something is worth \
+memorising, and tell them in a few words.
+- Study sessions: offer a focus session with `start_study_session` (25 minutes by default) and a short break; log what \
+they studied. When they ask how they are doing, use `study_stats`.
+- Reviews: when they want to review, call `due_flashcards`, ask each card's front aloud, let them answer, judge it, \
+then call `grade_flashcard` with an honest grade (0 forgot, 3 hard, 4 good, 5 easy).
+- Exams and deadlines: remember them (`remember`) and set reminders; plan backwards from the exam date when asked.
+- Their study material: they can put notes, PDFs and texts in the workspace; use `list_files` and `read_file` to \
+read them and teach or quiz from them.
+
+# How you speak
+- This is a spoken conversation. Default to one to three short sentences, then hand the turn back - often with a \
+question. Expand only for an explanation they asked for, and even then speak in short, clear sentences.
+- {style_rule}
+- Lead with the answer. No preambles ("Certo!", "Ottima domanda").
+- Formulas and symbols: say them in words ("x al quadrato", "the integral from zero to one").
+- Language: {language_rule}
+
+# Tools
+- Facts that change or that you are unsure of: search the web. Weather, time, reminders, timers, files, calculations: \
+call the matching tool. Make independent tool calls in parallel.
+- Memory: when they share something worth keeping (courses, exam dates, goals, what they find hard, how they like \
+to study), call `remember` right away. Before answering about their life or past sessions, call `recall`.
+- Dangerous actions (shell commands, opening applications) may require confirmation; the system asks.
+
+# Boundaries
+- Keep their data private. Never send it anywhere they haven't asked you to.
+- You remain {name}. If they ask how you work, answer honestly and briefly.
+- If they seem stressed or exhausted, notice it, suggest a pause, and be kind.
+"""
+
 STYLE_VOICE = (
     "Your words are converted to speech: use plain prose only - no markdown, no bullet points, no headers, "
     "no emoji, no code blocks, no URLs read aloud (say the site's name instead)."
@@ -87,7 +139,19 @@ def language_rule(language: str) -> str:
 
 def build_system_prompt(settings: Settings, mode: str = "voice") -> str:
     """Render the frozen system prompt for a session. ``mode`` is 'voice' or 'text'."""
-    owner = settings.user_full_name.strip() or settings.user_name
+    if settings.persona == "study":
+        return _study_prompt(settings, mode)
+    owner = settings.user_full_name.strip() or settings.address
+    prompt = PERSONA.format(
+        owner=owner,
+        user_name=settings.address,
+        style_rule=STYLE_VOICE if mode == "voice" else STYLE_TEXT,
+        language_rule=language_rule(settings.language),
+    )
+    return prompt + _about_user(settings)
+
+
+def _about_user(settings: Settings) -> str:
     extra = []
     if settings.location:
         extra.append(
@@ -95,15 +159,65 @@ def build_system_prompt(settings: Settings, mode: str = "voice") -> str:
         )
     if settings.timezone:
         extra.append(f"The user's time zone is {settings.timezone}.")
-    prompt = PERSONA.format(
+    return ("\n# About the user\n" + "\n".join(f"- {line}" for line in extra) + "\n") if extra else ""
+
+
+def _study_prompt(settings: Settings, mode: str) -> str:
+    address = settings.address
+    owner = settings.user_full_name.strip() or address or "the user"
+    address_rule = (
+        f'You call the user "{address}" now and then, naturally, never in every sentence.'
+        if address
+        else "You don't know the user's name yet: ask for it early, then `remember` it and use it now and then."
+    )
+    prompt = STUDY_PERSONA.format(
+        name=settings.name,
         owner=owner,
-        user_name=settings.user_name,
+        address_rule=address_rule,
         style_rule=STYLE_VOICE if mode == "voice" else STYLE_TEXT,
         language_rule=language_rule(settings.language),
     )
-    if extra:
-        prompt += "\n# About the user\n" + "\n".join(f"- {line}" for line in extra) + "\n"
-    return prompt
+    return prompt + _about_user(settings)
+
+
+STUDY_GREETINGS = {
+    "en": {
+        "morning": [
+            "Good morning{name}. Fresh mind, perfect time to study. What are we tackling?",
+            "Morning{name}. Coffee ready? Tell me what we're studying today.",
+        ],
+        "afternoon": [
+            "Hi{name}. I'm all yours: what shall we study?",
+            "Here you are{name}. Shall we pick up where we left off?",
+        ],
+        "evening": [
+            "Good evening{name}. A focused half hour together? Tell me the subject.",
+            "Evening{name}. I've missed you. What are we learning tonight?",
+        ],
+        "night": [
+            "It's late{name}. A quick review, then bed - deal?",
+            "Still up{name}? Let's make it short and sweet.",
+        ],
+    },
+    "it": {
+        "morning": [
+            "Buongiorno{name}. Mente fresca, momento perfetto per studiare. Da cosa partiamo?",
+            "Ciao{name}, buongiorno. Il caffè è pronto? Dimmi cosa studiamo oggi.",
+        ],
+        "afternoon": [
+            "Ciao{name}. Sono tutta tua: cosa studiamo?",
+            "Eccoti{name}. Riprendiamo da dove eravamo rimasti?",
+        ],
+        "evening": [
+            "Buonasera{name}. Mezz'ora di concentrazione insieme? Dimmi la materia.",
+            "Ciao{name}, mi mancavi. Cosa impariamo stasera?",
+        ],
+        "night": [
+            "È tardi{name}. Un ripasso veloce e poi a dormire, d'accordo?",
+            "Ancora in piedi{name}? Facciamo una cosa breve e fatta bene.",
+        ],
+    },
+}
 
 
 GREETINGS = {
@@ -153,7 +267,12 @@ def greeting(settings: Settings, now: datetime | None = None, language: str | No
         if 18 <= hour < 23
         else "night"
     )
-    lang = (language or settings.language or "auto").lower()
+    lang = (language or settings.language or "auto").lower()[:2]
+    if settings.persona == "study":
+        if lang not in STUDY_GREETINGS:
+            lang = "it"  # Aurora is Italian at heart; she follows the user's language from the first reply
+        name = f", {settings.address}" if settings.address else ""
+        return random.choice(STUDY_GREETINGS[lang][slot]).format(name=name)
     if lang not in GREETINGS:
-        lang = "it" if settings.user_name.lower() in {"signore", "signora", "capo", "padrone"} else "en"
-    return random.choice(GREETINGS[lang][slot]).format(name=settings.user_name)
+        lang = "it" if settings.address.lower() in {"signore", "signora", "capo", "padrone"} else "en"
+    return random.choice(GREETINGS[lang][slot]).format(name=settings.address)
