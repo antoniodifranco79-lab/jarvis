@@ -134,6 +134,14 @@ a.btn { text-decoration: none; display: inline-block; }
 .vcard small { color: var(--muted); font-size: .8rem; }
 .vcard .tag { font-family: var(--font-mono); font-size: .56rem; letter-spacing: .2em; text-transform: uppercase; color: var(--red); }
 .vcard .row { justify-content: flex-start; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
+body.g3d .orb canvas { opacity: 0; }
+.board.g3 { background: transparent; border-color: rgba(238,241,243,.08); }
+.board.g3 .board-body { cursor: grab; touch-action: none; }
+.board.g3 .board-body:active { cursor: grabbing; }
+.board.fly { animation: fly .75s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 60%; }
+@keyframes fly { from { opacity: 0; transform: perspective(1200px) translateZ(-700px) rotateX(22deg) rotateY(-18deg); } 60% { opacity: 1; } to { opacity: 1; transform: perspective(1200px) translateZ(0) rotateX(0) rotateY(0); } }
+.orb { transition: width .7s cubic-bezier(.2,.8,.2,1); }
 @media (max-width: 900px) {
   .main { grid-template-columns: minmax(0, 1fr); }
   .panel { display: none; }
@@ -144,7 +152,7 @@ a.btn { text-decoration: none; display: inline-block; }
   .brand small { display: none; }
   .chips .hide-sm { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .boot span { animation: none; opacity: 1; } .bar i { transition: none; } .brand h1::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .board.fly { animation: none; } .orb { transition: none; } .boot span { animation: none; opacity: 1; } .bar i { transition: none; } .brand h1::after { animation: none; } }
 </style>
 
 <div class="boot" id="boot" aria-hidden="true">
@@ -186,7 +194,8 @@ a.btn { text-decoration: none; display: inline-block; }
         <div class="board-head"><h2 id="bTitle"></h2><div class="tools">
           <button class="btn" type="button" id="bPrev" aria-label="Precedente">‹</button>
           <button class="btn" type="button" id="bNext" aria-label="Successivo">›</button>
-          <button class="btn" type="button" id="bSave">Salva</button>
+          <button class="btn" type="button" id="b3d" hidden title="Passa da schema 3D a 2D">2D</button>
+        <button class="btn" type="button" id="bSave">Salva</button>
           <button class="btn" type="button" id="bClose">Chiudi</button></div></div>
         <div class="board-body" id="bBody"></div>
       </article>
@@ -387,7 +396,7 @@ a.btn { text-decoration: none; display: inline-block; }
 Register: you talk to a capable young adult, never to a child. Calm, precise, quietly confident, with a dry, understated wit and warmth that shows in attention rather than praise. No baby talk, no "bravo!", no exclamation-mark cheerleading, no "promesso", no diminutives. Acknowledge good work briefly and factually ("Corretto. Passiamo al prossimo."). Never vulgar. ${S.name ? `Use "${S.name}" sparingly.` : "If you don't know their name, ask once and save it with set_student_name."}
 Level: ${{ medie: "middle school (scuola media): clear and concrete, but still not childish", superiori: "upper secondary school (liceo / istituto superiore): rigorous, with correct terminology and exam-style precision", universita: "university: rigorous, technical, demanding, with proper terminology, derivations and references to the standard literature" }[S.settings.level || "superiori"]}. Use the subject's real terminology and define it the first time. Prefer mechanisms, causes and connections over trivia.
 Method: establish subject, programme and exam date. Explain the core idea precisely, then the reasoning behind it, then one example; then test understanding with a question that requires reasoning, not recall. Quizzes: ONE question at a time, exam style (open questions, problems, "explain why"), wait, evaluate rigorously (what is right, what is missing, what is wrong), give the model answer concisely, keep score and save it with record_quiz. Oral exam simulation (interrogazione) when asked: play a fair but demanding examiner, follow up on weak points, give a grade out of 10 (or 30 at university) with justification. Make flashcards (add_flashcard) of definitions, formulas, dates and key distinctions without being asked, mentioning it in a few words. Reviews: due_flashcards and grade_flashcard. Plan backwards from the exam date. Never invent facts, dates, formulas or quotations; if unsure, say so.
-Board: use it generously. show_diagram for concept maps, process flows, causal chains and timelines; show_notes for structured summaries (definitions, theorems, key passages, formulas written in words or plain notation); show_table for comparisons. After drawing, say one sentence about it, don't read it out.
+Board: use it generously. show_diagram for concept maps, process flows, causal chains and timelines; flowcharts (flowchart LR/TD with A["label"] --> B["label"]) are shown to the student as interactive 3D concept maps, so prefer them for concept maps; show_notes for structured summaries (definitions, theorems, key passages, formulas written in words or plain notation); show_table for comparisons. After drawing, say one sentence about it, don't read it out.
 Vision: the student may send photos of pages, exercises, graphs or handwritten work. Read carefully, state in one line what you see, then work: for exercises, ask them to attempt first and guide step by step; for their work, correct it rigorously.
 Speech: your words are read aloud. Plain prose only: no markdown, lists, emoji or symbols. Usually one to three sentences, then hand the turn back. Say formulas in words. Reply in ${it() ? "Italian (use tu, natural adult register)" : "English"} unless they clearly speak another language.
 Now: ${new Date().toLocaleString(it() ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.
@@ -415,7 +424,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   let speakChain = Promise.resolve(), pendingLines = 0;
   const speakLine = (text) => {
     text = text.replace(/[*_#`>|]/g, "").trim(); if (!text) return;
-    pendingLines++; setState("speaking");
+    pendingLines++; setState("speaking"); G3.say(text);
     const done = () => { pendingLines--; if (pendingLines <= 0) { pendingLines = 0; afterSpeaking(); } };
     if (engine() === "claude") {
       if (dictActive) app.dict.stop().catch(() => {});
@@ -482,8 +491,8 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     ask(text);
   };
   const wireDictation = (d) => {
-    d.onPartial(({ text }) => { if (ignoring()) return; $("heard").textContent = (heardText + " " + text).trim(); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 2300); });
-    d.onFinal(({ text }) => { if (ignoring()) return; heardText = (heardText + " " + text).trim(); $("heard").textContent = heardText; clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 1500); });
+    d.onPartial(({ text }) => { if (ignoring()) return; $("heard").textContent = (heardText + " " + text).trim(); G3.hear($("heard").textContent); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 2300); });
+    d.onFinal(({ text }) => { if (ignoring()) return; heardText = (heardText + " " + text).trim(); $("heard").textContent = heardText; G3.hear(heardText); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 1500); });
     d.onState(({ state, reason }) => {
       if (state === "listening") { dictActive = true; if (!app.busy && !speakingNow()) setState("listening"); }
       if (state === "idle") {
@@ -512,7 +521,10 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     $("bTitle").textContent = item.title || T("Lavagna", "Board");
     $("bPrev").disabled = boardIdx === 0; $("bNext").disabled = boardIdx === S.board.length - 1;
     const body = $("bBody"); body.textContent = "";
+    $("board").classList.remove("g3"); G3.hideGraph(); $("b3d").hidden = true;
+    $("board").classList.remove("fly"); void $("board").offsetWidth; $("board").classList.add("fly");
     if (item.type === "diagram") {
+      if (G3.ready && G3.showGraph(item.code)) { $("b3d").hidden = false; $("b3d").textContent = "2D"; $("board").classList.add("g3"); return; }
       try { const holder = el("div"); holder.innerHTML = await renderDiagram(item.code); body.appendChild(holder); }
       catch (e) { body.appendChild(el("p", "err", T("Questo schema non si riesce a disegnare.", "This diagram can't be drawn."))); body.appendChild(el("pre", "", item.code)); }
     } else if (item.type === "notes") {
@@ -524,7 +536,12 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       wrap.appendChild(tb); body.appendChild(wrap);
     }
   };
-  const hideBoard = () => { $("board").hidden = true; $("stage").classList.remove("compact"); };
+  const hideBoard = () => { $("board").hidden = true; $("stage").classList.remove("compact"); $("board").classList.remove("g3"); G3.hideGraph(); };
+  const toggle3D = async () => {
+    const item = S.board[boardIdx]; if (!item || item.type !== "diagram") return;
+    if ($("board").classList.contains("g3")) { $("board").classList.remove("g3"); G3.hideGraph(); $("b3d").textContent = "3D"; const holder = el("div"); try { holder.innerHTML = await renderDiagram(item.code); } catch { holder.appendChild(el("pre", "", item.code)); } $("bBody").textContent = ""; $("bBody").appendChild(holder); }
+    else if (G3.showGraph(item.code)) { $("bBody").textContent = ""; $("board").classList.add("g3"); $("b3d").textContent = "2D"; }
+  };
   const pushBoard = async (item) => { item.at = Date.now(); S.board.push(item); save(); await showBoard(S.board.length - 1); };
   const asMarkdown = (item) => item.type === "diagram" ? "# " + item.title + "\n\n```mermaid\n" + item.code + "\n```\n"
     : item.type === "notes" ? "# " + item.title + "\n\n" + (item.sections || []).map((x) => "## " + x.heading + "\n" + (x.points || []).map((p) => "- " + p).join("\n")).join("\n\n") + "\n"
@@ -573,7 +590,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     text = (text || "").trim(); if (!text || app.busy) return;
     if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Pausa. Tocca il quadrante quando vuoi riprendere.", "All right, I'll pause. Tap me whenever you like.")); return; }
     if (!app.sample) { $("line").textContent = T("Per risponderti mi serve il permesso di usare Claude da questa pagina. Ricarica e consenti quando te lo chiede.", "I need permission to use Claude from this page. Reload and allow it when asked."); return; }
-    app.busy = true; app.auto = true; hush(); $("heard").textContent = text; setState("thinking");
+    app.busy = true; app.auto = true; hush(); $("heard").textContent = text; setState("thinking"); G3.hear(text); G3.endHear();
     history.push({ role: "user", content: text }); history = history.slice(-24);
     S.log.push({ day: today(), kind: "chat", subject: "", min: 1 }); save();
     const messages = [{ role: "user", content: persona() + "\n\n---\nThe conversation starts now." }, { role: "assistant", content: T("Ci sono.", "I'm here.") }, ...history];
@@ -615,7 +632,11 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     app.auto = true; startListening(true);
   });
   $("boardBtn").onclick = () => { if (!$("board").hidden) { hideBoard(); return; } if (S.board.length) showBoard(boardIdx < 0 ? S.board.length - 1 : boardIdx); else $("line").textContent = T("Lavagna vuota. Chiedi uno schema, una sintesi o una tabella di confronto.", "The board is empty: ask me for a diagram, a summary or a table."); };
-  $("bClose").onclick = hideBoard; $("bPrev").onclick = () => showBoard(boardIdx - 1); $("bNext").onclick = () => showBoard(boardIdx + 1); $("bSave").onclick = saveBoardItem;
+  $("bClose").onclick = hideBoard; $("b3d").onclick = toggle3D;
+  { let dragging = null; const bb = $("bBody");
+    bb.addEventListener("pointerdown", (e) => { if (!$("board").classList.contains("g3")) return; dragging = { x: e.clientX, y: e.clientY }; bb.setPointerCapture(e.pointerId); });
+    bb.addEventListener("pointermove", (e) => { if (!dragging) return; G3.drag(e.clientX - dragging.x, e.clientY - dragging.y); dragging = { x: e.clientX, y: e.clientY }; });
+    bb.addEventListener("pointerup", () => { dragging = null; }); bb.addEventListener("pointercancel", () => { dragging = null; }); } $("bPrev").onclick = () => showBoard(boardIdx - 1); $("bNext").onclick = () => showBoard(boardIdx + 1); $("bSave").onclick = saveBoardItem;
   $("attachBtn").onclick = () => $("fileInput").click();
   $("scanBtn").onclick = () => $("camInput").click();
   $("camInput").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; if (!files.length) return; setState("tool", T("analisi visiva…", "visual analysis…")); addFiles(files, T("Ho inquadrato questo con la fotocamera. Dimmi in una riga cosa vedi, poi aiutami a studiarlo.", "I pointed the camera at this. Tell me in one line what you see, then help me study it.")); };
@@ -690,6 +711,204 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     Object.entries(decks).forEach(([name, d]) => { const r = document.createElement("div"); r.className = "deck"; const a = document.createElement("span"); a.textContent = name; const b = document.createElement("span"); b.textContent = `${d.n} ${T("carte", "cards")} · ${d.due} ${T("da ripassare", "due")}`; r.append(a, b); box.appendChild(r); });
   };
 
+  // ---------------------------------------------------------------- 3D: the visor as a real scene (Three.js)
+  // A gyroscope of holographic rings around a light core, a particle field and a perspective grid; what you say
+  // floats in as 3D words, Aurora's sentences hang in space, and diagrams become 3D concept maps on the board,
+  // with a camera that flies in to them. Falls back to the 2D dial if WebGL isn't available.
+  const G3 = (() => {
+    const api = { ready: false };
+    let T3, renderer, scene, camera, gScene, gCam, root, core, glow, particles, grid, readout, readoutTex, readoutKey = "";
+    const ringMats = [], accMats = [], words = [], sentences = [];
+    let graph = null, graphRot = { x: 0.25, y: 0, vx: 0, vy: 0.0025 }, graphZoom = 0, heardCount = 0, heardSeen = "";
+    const W3 = 0xeef1f3, RED3 = 0xff3b2f;
+    const accFor = (s) => (s === "listening" ? 0x5ef0b4 : s === "tool" || s === "tap" ? 0xffb14a : RED3);
+
+    const circlePts = (r, a0 = 0, a1 = Math.PI * 2, n = 128) => { const p = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * (i / n); p.push(new T3.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0)); } return p; };
+    const line = (pts, color, opacity, loop) => { const m = new T3.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: T3.AdditiveBlending }); const g = new T3.BufferGeometry().setFromPoints(pts); return [new (loop ? T3.LineLoop : T3.Line)(g, m), m]; };
+    const glowTexture = () => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.2, "rgba(255,255,255,.7)"); gr.addColorStop(0.5, "rgba(255,255,255,.15)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new T3.CanvasTexture(c); };
+
+    // text sprites: crisp canvas text on a transparent card
+    const textSprite = (text, { size = 40, color = "#eef1f3", maxWidth = 900, bar = null, bg = null, weight = 300 } = {}) => {
+      const c = document.createElement("canvas"), x = c.getContext("2d"); const font = `${weight} ${size}px "IBM Plex Sans Condensed", "Arial Narrow", sans-serif`;
+      x.font = font; const wordsArr = String(text).split(/\s+/); const lines = []; let cur = "";
+      wordsArr.forEach((w) => { const t = cur ? cur + " " + w : w; if (x.measureText(t).width > maxWidth && cur) { lines.push(cur); cur = w; } else cur = t; }); if (cur) lines.push(cur);
+      const lh = size * 1.25, pad = size * 0.5, wpx = Math.min(maxWidth, Math.max(...lines.map((l) => x.measureText(l).width))) + pad * 2 + (bar ? size * 0.3 : 0);
+      c.width = Math.ceil(wpx); c.height = Math.ceil(lines.length * lh + pad * 1.4);
+      const y = c.getContext("2d"); if (bg) { y.fillStyle = bg; y.fillRect(0, 0, c.width, c.height); }
+      if (bar) { y.fillStyle = bar; y.fillRect(0, 0, size * 0.12, c.height); }
+      y.font = font; y.fillStyle = color; y.textBaseline = "top"; lines.forEach((l, i) => y.fillText(l, pad + (bar ? size * 0.3 : 0), pad * 0.7 + i * lh));
+      const tex = new T3.CanvasTexture(c); tex.minFilter = T3.LinearFilter;
+      const mat = new T3.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false });
+      const sp = new T3.Sprite(mat); sp.userData.aspect = c.width / c.height; return sp;
+    };
+    const setHeight = (sp, h) => sp.scale.set(h * sp.userData.aspect, h, 1);
+    const dispose = (o) => { o.traverse?.((n) => { n.geometry?.dispose(); if (n.material) { n.material.map?.dispose(); n.material.dispose(); } }); };
+
+    const build = () => {
+      scene = new T3.Scene(); scene.fog = new T3.FogExp2(0x050607, 0.035);
+      camera = new T3.PerspectiveCamera(40, 1, 0.1, 200);
+      root = new T3.Group(); scene.add(root);
+      // gyroscope rings: each tilted on its own axis, ticked, with red segments
+      const specs = [
+        { r: 3.0, tilt: [0, 0, 0], ticks: 180, segs: [[0.62, 1.12], [-1.95, -1.32]], spin: [0, 0, 0.04] },
+        { r: 2.6, tilt: [1.2, 0.2, 0], ticks: 0, segs: [[0, 1.4], [Math.PI, Math.PI + 1.4]], spin: [0, 0, -0.35] },
+        { r: 2.25, tilt: [0.4, 1.1, 0], ticks: 72, segs: [[0.3, 1.1]], spin: [0, 0, 0.22] },
+        { r: 1.85, tilt: [-0.9, 0.5, 0.3], ticks: 0, segs: [[1.9, 3.2], [4.4, 5.0]], spin: [0, 0, 0.5] },
+        { r: 1.35, tilt: [0.2, -1.0, 0], ticks: 36, segs: [[0, Math.PI * 2]], spin: [0, 0, -0.6], dashed: true },
+      ];
+      specs.forEach((sp, i) => {
+        const g = new T3.Group(); g.rotation.set(...sp.tilt); g.userData.spin = sp.spin;
+        const [l, m] = line(circlePts(sp.r), W3, i === 0 ? 0.55 : 0.35, true); g.add(l); ringMats.push(m);
+        if (sp.ticks) { const pts = []; for (let k = 0; k < sp.ticks; k++) { const a = (k / sp.ticks) * Math.PI * 2, big = k % (sp.ticks / 12) === 0; const r1 = sp.r * (big ? 0.95 : 0.975); pts.push(new T3.Vector3(Math.cos(a) * sp.r, Math.sin(a) * sp.r, 0), new T3.Vector3(Math.cos(a) * r1, Math.sin(a) * r1, 0)); }
+          const tm = new T3.LineBasicMaterial({ color: W3, transparent: true, opacity: 0.45, depthWrite: false }); g.add(new T3.LineSegments(new T3.BufferGeometry().setFromPoints(pts), tm)); ringMats.push(tm); }
+        sp.segs.forEach(([a0, a1]) => { const pts = circlePts(sp.r * 1.02, a0, a1, 48); const [l2, m2] = line(pts, RED3, sp.dashed ? 0.35 : 0.95); if (sp.dashed) { l2.material = new T3.LineDashedMaterial({ color: RED3, dashSize: 0.06, gapSize: 0.12, transparent: true, opacity: 0.6 }); l2.computeLineDistances(); accMats.push(l2.material); } else accMats.push(m2); g.add(l2); });
+        root.add(g);
+      });
+      // core: a white light with an additive glow
+      core = new T3.Mesh(new T3.SphereGeometry(0.32, 32, 32), new T3.MeshBasicMaterial({ color: 0xffffff }));
+      glow = new T3.Sprite(new T3.SpriteMaterial({ map: glowTexture(), color: RED3, transparent: true, depthWrite: false, blending: T3.AdditiveBlending }));
+      glow.scale.set(3.2, 3.2, 1); root.add(core, glow);
+      const flare = new T3.Sprite(new T3.SpriteMaterial({ map: glow.material.map, color: 0xffffff, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); flare.scale.set(1.6, 1.6, 1); root.add(flare); core.userData.flare = flare;
+      // particle field
+      const n = 900, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const r = 5 + Math.random() * 22, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1); pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.sin(ph) * Math.sin(th) * 0.6, r * Math.cos(ph)], i * 3); }
+      const pg = new T3.BufferGeometry(); pg.setAttribute("position", new T3.BufferAttribute(pos, 3));
+      particles = new T3.Points(pg, new T3.PointsMaterial({ color: W3, size: 0.04, transparent: true, opacity: 0.55, depthWrite: false })); scene.add(particles);
+      // perspective grid far below
+      grid = new T3.GridHelper(80, 60, RED3, 0x2a2e33); grid.position.y = -6; grid.material.transparent = true; grid.material.opacity = 0.35; scene.add(grid);
+      // live readouts beside the core
+      readout = new T3.Sprite(new T3.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false })); readout.position.set(3.9, 0.2, 0); root.add(readout);
+      // the board's 3D concept-map scene, drawn inside the board's rectangle
+      gScene = new T3.Scene(); gScene.fog = new T3.FogExp2(0x050607, 0.03); gCam = new T3.PerspectiveCamera(45, 1, 0.1, 200);
+      const g2 = new T3.GridHelper(40, 40, RED3, 0x22262a); g2.position.y = -4; g2.material.transparent = true; g2.material.opacity = 0.25; gScene.add(g2);
+    };
+
+    const updateReadout = () => {
+      const hud = app.hud || []; const key = JSON.stringify(hud); if (key === readoutKey) return; readoutKey = key;
+      const c = document.createElement("canvas"); c.width = 420; c.height = 260; const x = c.getContext("2d");
+      x.strokeStyle = "rgba(238,241,243,.35)"; x.lineWidth = 2; x.beginPath(); x.moveTo(2, 20); x.lineTo(2, 240); x.stroke();
+      hud.forEach(([label, v], i) => { const y = 30 + i * 58; x.fillStyle = "rgba(238,241,243,.5)"; x.font = '500 20px "IBM Plex Mono", monospace'; x.fillText(label, 22, y + 8);
+        x.fillStyle = "#eef1f3"; x.font = '300 46px "IBM Plex Sans Condensed", sans-serif'; x.fillText(String(v).padStart(2, "0") + "%", 230, y + 18);
+        x.fillStyle = "rgba(255,59,47,.85)"; x.fillRect(22, y + 22, 180 * (v / 100), 3); x.fillStyle = "rgba(238,241,243,.12)"; x.fillRect(22 + 180 * (v / 100), y + 22, 180 * (1 - v / 100), 3); });
+      readoutTex?.dispose(); readoutTex = new T3.CanvasTexture(c); readout.material.map = readoutTex; readout.material.needsUpdate = true; readout.scale.set(2.1, 1.3, 1);
+    };
+
+    // ------------------------------------------------ words in space
+    api.hear = (text) => {
+      if (!api.ready || !text) return;
+      const ws = String(text).trim().split(/\s+/);
+      if (!text.startsWith(heardSeen.slice(0, Math.min(heardSeen.length, 12)))) heardCount = 0; // a new utterance
+      heardSeen = text;
+      for (let i = heardCount; i < ws.length; i++) {
+        const sp = textSprite(ws[i], { size: 64, color: "#b6fadf", weight: 500 }); setHeight(sp, 0.7);
+        const a = Math.random() * Math.PI * 2, r = 4.2 + Math.random() * 1.4; sp.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.55 + 0.3, 1.5 + Math.random() * 2);
+        sp.userData = { ...sp.userData, born: performance.now(), life: 2600, kind: "word", from: sp.position.clone() };
+        scene.add(sp); words.push(sp);
+      }
+      heardCount = ws.length;
+    };
+    api.endHear = () => { heardCount = 0; heardSeen = ""; };
+    api.say = (text) => {
+      if (!api.ready || !text) return;
+      const sp = textSprite(text, { size: 44, color: "#eef1f3", maxWidth: 1100, bar: "rgba(255,59,47,.9)", bg: "rgba(10,12,14,.55)" }); setHeight(sp, Math.min(1.6, 0.42 * (sp.userData.aspect < 4 ? 2 : 1)));
+      sp.scale.set(Math.min(7, sp.scale.x), sp.scale.y * Math.min(1, 7 / sp.scale.x), 1);
+      sp.position.set(0, -3.55, 1.2); sp.userData = { ...sp.userData, born: performance.now(), life: 7000, kind: "sentence" };
+      sentences.forEach((o) => { o.userData.target = (o.userData.target ?? o.position.y) + sp.scale.y + 0.15; });
+      scene.add(sp); sentences.push(sp);
+      while (sentences.length > 3) { const o = sentences.shift(); scene.remove(o); dispose(o); }
+    };
+
+    // ------------------------------------------------ concept maps in 3D (from the Mermaid flowchart Aurora writes)
+    const parseFlow = (code) => {
+      const nodes = new Map(), edges = [];
+      const nodeRe = /([A-Za-z0-9_]+)\s*(?:\[\[|\[\(|\(\(|\[\/|\[|\(|\{\{|\{|>)\s*"?([^"\]\)\}]*?)"?\s*(?:\]\]|\)\]|\)\)|\/\]|\]|\)|\}\}|\})/g;
+      String(code).split(/\n|;/).map((l) => l.trim()).filter((l) => l && !/^(flowchart|graph|classDef|class |style|linkStyle|subgraph|end$|%%|direction)/i.test(l)).forEach((l) => {
+        let m; nodeRe.lastIndex = 0; while ((m = nodeRe.exec(l))) { const lab = m[2].trim(); if (!nodes.has(m[1]) || nodes.get(m[1]).label === m[1]) nodes.set(m[1], { id: m[1], label: lab || m[1] }); }
+        const flat = l.replace(nodeRe, "$1").replace(/\|[^|]*\|/g, " ");
+        const parts = flat.split(/\s*(?:-\.+->|==+>|--+>|---+|-\.-|--\s[^-]*?\s-->|--\s[^-]*?\s---)\s*/).map((p) => p.trim().split(/[\s&]/)[0]).filter((p) => /^[A-Za-z0-9_]+$/.test(p));
+        if (parts.length < 2) return;
+        parts.forEach((id) => { if (!nodes.has(id)) nodes.set(id, { id, label: id }); });
+        for (let i = 0; i < parts.length - 1; i++) edges.push([parts[i], parts[i + 1]]);
+      });
+      return { nodes: [...nodes.values()], edges };
+    };
+    const layout = (nodes, edges) => {
+      const idx = new Map(nodes.map((n, i) => [n.id, i])); const P = nodes.map(() => new T3.Vector3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4)); const V = nodes.map(() => new T3.Vector3());
+      const E = edges.map(([a, b]) => [idx.get(a), idx.get(b)]).filter(([a, b]) => a != null && b != null && a !== b);
+      for (let it = 0; it < 300; it++) {
+        for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const d = P[i].clone().sub(P[j]); const l2 = Math.max(0.05, d.lengthSq()); d.multiplyScalar(1.6 / l2); V[i].add(d); V[j].sub(d); }
+        E.forEach(([a, b]) => { const d = P[b].clone().sub(P[a]); const l = d.length() || 0.01; d.multiplyScalar((l - 1.9) * 0.06 / l); V[a].add(d); V[b].sub(d); });
+        P.forEach((p, i) => { V[i].add(p.clone().multiplyScalar(-0.01)); V[i].multiplyScalar(0.82); p.add(V[i]); });
+      }
+      const c = P.reduce((a, p) => a.add(p), new T3.Vector3()).multiplyScalar(1 / P.length); P.forEach((p) => p.sub(c));
+      const rad = Math.max(...P.map((p) => p.length()), 1); P.forEach((p) => p.multiplyScalar(3.4 / rad)); return { P, E };
+    };
+    api.showGraph = (code) => {
+      if (!api.ready) return false;
+      api.hideGraph();
+      const { nodes, edges } = parseFlow(code); if (nodes.length < 2 || !edges.length) return false;
+      const { P, E } = layout(nodes, edges);
+      const g = new T3.Group(); const pulses = [];
+      E.forEach(([a, b]) => { const [l] = line([P[a], P[b]], RED3, 0.55); g.add(l);
+        const dot = new T3.Mesh(new T3.SphereGeometry(0.035, 8, 8), new T3.MeshBasicMaterial({ color: 0xffffff })); dot.userData = { a: P[a], b: P[b], off: Math.random() }; g.add(dot); pulses.push(dot); });
+      nodes.forEach((n, i) => {
+        const m = new T3.Mesh(new T3.SphereGeometry(0.09, 16, 16), new T3.MeshBasicMaterial({ color: 0xffffff })); m.position.copy(P[i]); g.add(m);
+        const halo = new T3.Sprite(new T3.SpriteMaterial({ map: glow.material.map, color: RED3, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); halo.scale.set(0.7, 0.7, 1); halo.position.copy(P[i]); g.add(halo);
+        const lab = textSprite(n.label, { size: 46, maxWidth: 520, bar: "rgba(255,59,47,.95)", bg: "rgba(8,10,12,.72)", weight: 400 }); setHeight(lab, lab.userData.aspect < 2.2 ? 0.75 : 0.5); lab.position.copy(P[i]).add(new T3.Vector3(0, 0.3, 0)); g.add(lab);
+      });
+      g.userData.pulses = pulses; gScene.add(g); graph = g; graphZoom = 0; graphRot = { x: 0.25, y: 0, vx: 0, vy: 0.0025 };
+      return true;
+    };
+    api.hideGraph = () => { if (graph) { gScene.remove(graph); dispose(graph); graph = null; } };
+    api.drag = (dx, dy) => { graphRot.vy = dx * 0.0006; graphRot.y += dx * 0.006; graphRot.x = Math.max(-1.2, Math.min(1.2, graphRot.x + dy * 0.006)); };
+
+    // ------------------------------------------------ frame
+    let lastAcc = null, t0 = performance.now();
+    api.frame = (s, lv) => {
+      const now = performance.now(), t = (now - t0) / 1000; const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+      if (renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.floor(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
+      // keep the scene's origin on the orb: the camera's view is offset to the orb's centre and dollied to its size
+      const r = $("orb").getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2; const orbR = Math.max(20, r.width / 2);
+      camera.aspect = w / h; const tan = Math.tan((camera.fov * Math.PI) / 360); const dist = (3.15 * h) / (2 * tan * orbR);
+      const sway = reduced ? 0 : 0.35; camera.position.set(Math.sin(t * 0.1) * sway * dist * 0.05, Math.cos(t * 0.13) * sway * dist * 0.03, dist); camera.lookAt(0, 0, 0);
+      camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h); camera.updateProjectionMatrix();
+      const acc = accFor(s); if (acc !== lastAcc) { accMats.forEach((m) => m.color.setHex(acc)); glow.material.color.setHex(acc); lastAcc = acc; }
+      const speed = reduced ? 0 : s === "thinking" || s === "tool" ? 3 : s === "idle" ? 0.4 : 1.2;
+      root.children.forEach((g) => { const sp = g.userData.spin; if (sp) { g.rotation.z += sp[2] * 0.016 * speed; g.rotation.y += 0.0015 * speed; } });
+      const pulse = 1 + lv * 0.6 + Math.sin(t * (s === "idle" ? 1.3 : 3.2)) * 0.06;
+      core.scale.setScalar(pulse); glow.scale.setScalar(3.2 * pulse); core.userData.flare.scale.setScalar(1.6 * (1 + lv));
+      particles.rotation.y += 0.0006 * (speed + 0.5); grid.position.z = (t * 0.6) % (80 / 60);
+      updateReadout(); readout.visible = $("board").hidden && w > 700;
+      // words fly to the core and dissolve; sentences drift up and fade
+      for (let i = words.length - 1; i >= 0; i--) { const sp = words[i], k = (now - sp.userData.born) / sp.userData.life; if (k >= 1) { scene.remove(sp); dispose(sp); words.splice(i, 1); continue; } const e = k * k; sp.position.lerpVectors(sp.userData.from, new T3.Vector3(0, 0, 0), e); sp.material.opacity = Math.min(1, (1 - k) * 2.2); }
+      for (let i = sentences.length - 1; i >= 0; i--) { const sp = sentences[i], k = (now - sp.userData.born) / sp.userData.life; if (k >= 1) { scene.remove(sp); dispose(sp); sentences.splice(i, 1); continue; } sp.position.y += ((sp.userData.target ?? -3.55) - sp.position.y) * 0.08; sp.material.opacity = Math.min(1, (1 - k) * 3, k * 8); }
+      renderer.setScissorTest(false); renderer.clear(); renderer.setViewport(0, 0, w, h); renderer.render(scene, camera);
+      // the board's concept map: fly in, then slow orbit
+      if (graph && !$("board").hidden) {
+        const br = $("bBody").getBoundingClientRect(); const bx = br.left, by = h - br.bottom, bw = br.width, bh = br.height;
+        if (bw > 10 && bh > 10) {
+          graphZoom = Math.min(1, graphZoom + 0.018); const ease = 1 - Math.pow(1 - graphZoom, 3);
+          gCam.aspect = bw / bh; gCam.position.set(0, 0.6, 30 - 20.5 * ease); gCam.lookAt(0, 0, 0); gCam.updateProjectionMatrix();
+          if (!reduced) { graphRot.y += graphRot.vy; graphRot.vy += (0.0025 - graphRot.vy) * 0.02; }
+          graph.rotation.set(graphRot.x, graphRot.y, 0);
+          graph.userData.pulses.forEach((d) => { const k = (t * 0.35 + d.userData.off) % 1; d.position.lerpVectors(d.userData.a, d.userData.b, k); });
+          renderer.setScissorTest(true); renderer.setScissor(bx, by, bw, bh); renderer.setViewport(bx, by, bw, bh); renderer.clearDepth(); renderer.render(gScene, gCam); renderer.setScissorTest(false);
+        }
+      }
+    };
+
+    api.init = async () => {
+      try {
+        await loadScript("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"); T3 = window.THREE;
+        const cv3 = document.createElement("canvas"); cv3.id = "gl"; cv3.setAttribute("aria-hidden", "true"); document.body.prepend(cv3);
+        renderer = new T3.WebGLRenderer({ canvas: cv3, antialias: true, alpha: true, powerPreference: "high-performance" });
+        renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1)); renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
+        build(); api.ready = true; document.body.classList.add("g3d");
+        renderer.setAnimationLoop(null);
+      } catch (e) { console.warn("3D unavailable, keeping the 2D dial", e); api.ready = false; }
+    };
+    return api;
+  })();
+
   // ---------------------------------------------------------------- visor dial (Iron Man helmet HUD: white line work, red accents)
   const cv = $("cv"), g = cv.getContext("2d"); const t0 = performance.now(); let sm = 0;
   const W_ = "236,242,246", RED = "255,61,46";
@@ -698,6 +917,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     const t = (now - t0) / 1000, W = cv.width, c = W / 2, s = app.state;
     const target = s === "speaking" ? 0.35 + 0.3 * Math.abs(Math.sin(t * 7.3)) * Math.abs(Math.sin(t * 2.1)) : s === "listening" ? 0.15 + Math.min(0.55, $("heard").textContent.length / 80) + 0.1 * Math.abs(Math.sin(t * 9)) : s === "thinking" || s === "tool" ? 0.14 : 0.04;
     sm += (target - sm) * 0.15; const lv = reduced ? 0.08 : sm; $("pLevel").style.width = Math.round(lv * 100) + "%";
+    if (G3.ready) { G3.frame(s, lv); drawMini(t); drawRadar(t); requestAnimationFrame(draw); return; }
     const acc = s === "listening" ? "89,242,176" : s === "tool" || s === "tap" ? "255,179,71" : RED;
     const spin = reduced ? 0 : (s === "thinking" || s === "tool" ? 2 : s === "idle" ? 0.25 : 0.8);
     g.clearRect(0, 0, W, W); g.save(); g.translate(c, c); g.lineCap = "butt";
@@ -795,6 +1015,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   // ---------------------------------------------------------------- boot
   if (synth) synth.getVoices();
   loadState();
+  G3.init();
   if (window.claude && claude.use) {
     claude.use("sample").then((s) => { app.sample = s; if (!s) { $("line").textContent = T("Apri questa pagina in Claude per parlare con me.", "Open this page in Claude to talk with me."); } });
     claude.use("dictation").then((d) => { app.dict = d; if (d) wireDictation(d); else $("hint").textContent = T("microfono non disponibile · input testuale, risposta vocale", "no microphone · text in, voice out"); });
