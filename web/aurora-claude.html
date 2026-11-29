@@ -1,153 +1,164 @@
 <title>Aurora</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=IBM+Plex+Sans+Condensed:wght@300;400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: a holographic heads-up display. The reactor core (Aurora) sits in the centre, telemetry panels flank it on wide
-   screens and fold into one strip on a phone, the board slides over the centre, the command bar runs along the bottom. */
+/* Layout: a film-grade helmet display. Hairline white line work, sparse red, tiny monospaced telemetry.
+   The dial owns the centre; telemetry columns flank it on wide screens and fold into one strip on a phone. */
 :root {
-  --bg: #08090b; --bg-2: #1c1e22; --fg: #f3f6f8; --muted: #9aa3ab; --line: rgba(236, 242, 246, .22); --line-strong: rgba(236, 242, 246, .55);
-  --panel: rgba(18, 20, 24, .62); --cyan: #eef3f6; --red: #ff3d2e; --red-soft: rgba(255, 61, 46, .16); --cyan-soft: rgba(236, 242, 246, .12); --core: #ff6fae; --amber: #ffb347; --listen: #59f2b0; --bad: #ff6b7a;
-  --accent: var(--cyan); --accent-soft: var(--cyan-soft);
-  --font-display: "Orbitron", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Rajdhani", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --bg: #050607; --bg-2: #15171a; --fg: #eef1f3; --fg-2: #c3c9ce; --muted: #7d868e; --faint: #4a5157;
+  --line: rgba(238, 241, 243, .14); --line-strong: rgba(238, 241, 243, .42);
+  --panel: rgba(14, 16, 19, .55); --red: #ff3b2f; --red-dim: rgba(255, 59, 47, .55); --red-soft: rgba(255, 59, 47, .1);
+  --listen: #5ef0b4; --amber: #ffb14a; --bad: #ff6b6b;
+  --cyan: var(--fg); --cyan-soft: rgba(238,241,243,.05); --accent: var(--red); --accent-soft: var(--red-soft);
+  --font-display: "Michroma", "Eurostile", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 body {
-  margin: 0; color: var(--fg); font-family: var(--font-body); font-size: 16px; font-weight: 500; line-height: 1.45; overflow: hidden;
-  background:
-    linear-gradient(rgba(236,242,246,.045) 1px, transparent 1px) 0 0 / 100% 4px,
-    radial-gradient(1000px 760px at 50% 42%, var(--bg-2), var(--bg) 70%);
-  background-color: var(--bg);
-  padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px));
+  margin: 0; color: var(--fg); font-family: var(--font-body); font-size: 15px; font-weight: 400; line-height: 1.45; overflow: hidden;
+  background: radial-gradient(1100px 800px at 50% 44%, var(--bg-2), var(--bg) 68%); background-color: var(--bg);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-font-smoothing: antialiased;
 }
-body::after { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.65)), radial-gradient(circle at 70% 20%, rgba(255,255,255,.035), transparent 40%); }
-body::before { content: ""; position: fixed; inset: 8px; pointer-events: none; border: 1px solid rgba(236,242,246,.08); border-radius: 46% 46% 40% 40% / 30% 30% 22% 22%; }
-.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; padding-block: 10px; max-width: 1180px; margin: 0 auto; gap: 6px; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-.brand { display: flex; flex-direction: column; min-width: 0; }
-.brand h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; letter-spacing: .34em; color: var(--fg); text-shadow: 0 0 12px rgba(255,61,46,.55); }
-.brand small { font-family: var(--font-mono); font-size: .64rem; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.chip { font-family: var(--font-mono); font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; padding: 4px 9px; border: 1px solid var(--line); color: var(--muted); background: var(--cyan-soft); white-space: nowrap; font-variant-numeric: tabular-nums; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
-button.chip { cursor: pointer; color: var(--cyan); font: inherit; font-family: var(--font-mono); font-size: .64rem; }
-button.chip:hover, button.chip:focus-visible { background: rgba(236,242,246,.22); outline: none; }
-header { grid-row: 1; } .strip { grid-row: 2; } .main { grid-row: 3; } footer { grid-row: 4; }
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px); }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 46%, transparent 60%, rgba(0,0,0,.7)), radial-gradient(circle at 78% 14%, rgba(255,255,255,.04), transparent 35%); }
+.app { position: relative; z-index: 1; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; padding-block: 12px; max-width: 1240px; margin: 0 auto; gap: 8px; }
+header { grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.strip { grid-row: 2; } .main { grid-row: 3; } footer { grid-row: 4; }
+.brand { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.brand h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: .95rem; letter-spacing: .42em; color: var(--fg); }
+.brand h1::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 10px; background: var(--red); border-radius: 50%; box-shadow: 0 0 10px var(--red); vertical-align: middle; animation: blink 2.4s infinite; }
+.brand small { font-family: var(--font-mono); font-size: .62rem; color: var(--muted); letter-spacing: .18em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes blink { 50% { opacity: .25; } }
+.chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.chip { font-family: var(--font-mono); font-size: .62rem; letter-spacing: .14em; text-transform: uppercase; padding: 5px 10px; border: 1px solid var(--line); color: var(--fg-2); background: transparent; white-space: nowrap; font-variant-numeric: tabular-nums; }
+button.chip { cursor: pointer; font: inherit; font-family: var(--font-mono); font-size: .62rem; letter-spacing: .14em; color: var(--fg-2); }
+button.chip:hover, button.chip:focus-visible { border-color: var(--red-dim); color: var(--fg); outline: none; }
 .strip { display: none; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .strip .t { flex: none; }
-.main { display: grid; grid-template-columns: 210px minmax(0, 1fr) 210px; gap: 12px; min-height: 0; min-width: 0; }
-.panel { align-self: center; display: grid; gap: 10px; min-width: 0; }
-.tele { position: relative; border: 1px solid var(--line); background: var(--panel); padding: 10px 12px; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-.tele::before { content: ""; position: absolute; left: 0; top: 0; width: 26px; height: 2px; background: var(--red); box-shadow: 0 0 8px var(--red); }
-.tele canvas { display: block; width: 100%; max-width: 100%; aspect-ratio: 1; }
-.tele.split { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: center; }
-.tele .mode { font-family: var(--font-display); font-size: .66rem; letter-spacing: .3em; color: var(--red); text-transform: uppercase; border-top: 1px solid var(--line); padding-top: 4px; margin-top: 4px; }
-.t-label { font-family: var(--font-mono); font-size: .6rem; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
-.t-value { font-family: var(--font-body); font-weight: 700; font-size: 1.5rem; line-height: 1.2; letter-spacing: .04em; color: var(--fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.t-value.small { font-family: var(--font-body); font-size: 1rem; font-weight: 600; letter-spacing: 0; }
+.main { display: grid; grid-template-columns: 220px minmax(0, 1fr) 220px; gap: 18px; min-height: 0; min-width: 0; }
+.panel { align-self: center; display: grid; gap: 12px; min-width: 0; }
+.tele { position: relative; padding: 10px 12px 11px; background: var(--panel); border-left: 1px solid var(--line); }
+.tele::before, .tele::after { content: ""; position: absolute; width: 9px; height: 9px; border-color: var(--line-strong); border-style: solid; }
+.tele::before { left: -1px; top: 0; border-width: 1px 0 0 1px; }
+.tele::after { right: 0; bottom: 0; border-width: 0 1px 1px 0; }
+.t-label { font-family: var(--font-mono); font-size: .58rem; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
+.t-label::after { content: attr(data-code); color: var(--faint); }
+.t-value { font-family: var(--font-body); font-weight: 300; font-size: 1.7rem; line-height: 1.15; letter-spacing: .01em; color: var(--fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.t-value.small { font-weight: 400; font-size: .95rem; color: var(--fg-2); letter-spacing: 0; }
 .t-value.warn { color: var(--amber); }
-.bar { height: 4px; background: rgba(236,242,246,.12); margin-top: 6px; }
-.bar i { display: block; height: 100%; width: 0; background: var(--red); box-shadow: 0 0 8px var(--red); transition: width .5s linear; }
+.bar { height: 2px; background: rgba(238,241,243,.08); margin-top: 8px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--red); box-shadow: 0 0 6px var(--red); transition: width .5s linear; }
+.tele canvas { display: block; width: 100%; max-width: 100%; aspect-ratio: 1; }
+.tele.split { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px; align-items: center; }
+.tele .mode { font-family: var(--font-mono); font-size: .62rem; letter-spacing: .3em; color: var(--red); text-transform: uppercase; margin-top: 4px; }
 .stage { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; min-height: 0; }
-.orb { position: relative; width: min(70vw, 52vh, 470px); max-width: 100%; aspect-ratio: 1; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
-.orb:focus-visible { outline: 2px solid var(--cyan); outline-offset: 6px; }
+.orb { position: relative; width: min(72vw, 56vh, 520px); max-width: 100%; aspect-ratio: 1; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+.orb:focus-visible { outline: 1px solid var(--red); outline-offset: 8px; }
 .orb canvas { width: 100%; height: 100%; display: block; }
-.status { text-align: center; display: grid; gap: 4px; max-width: 700px; width: 100%; min-width: 0; }
-.state { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .26em; text-transform: uppercase; color: var(--red); min-height: 1.2em; }
-.state::before { content: "▸ "; } .state::after { content: " ◂"; }
+.status { text-align: center; display: grid; gap: 6px; max-width: 720px; width: 100%; min-width: 0; }
+.state { font-family: var(--font-mono); font-size: .64rem; letter-spacing: .34em; text-transform: uppercase; color: var(--red); min-height: 1.2em; }
 .state[data-s="listening"] { color: var(--listen); }
 .state[data-s="tool"], .state[data-s="tap"] { color: var(--amber); }
-.line { font-family: var(--font-body); font-weight: 600; font-size: clamp(1.1rem, 2.8vw, 1.45rem); line-height: 1.35; min-height: 2.7em; max-height: 8.2em; overflow-y: auto; overflow-wrap: anywhere; text-wrap: pretty; text-shadow: 0 0 18px rgba(236,242,246,.25); }
-.heard { font-family: var(--font-mono); font-size: .8rem; color: var(--muted); min-height: 1.4em; overflow-wrap: anywhere; }
-.heard:not(:empty)::before { content: "> "; color: var(--listen); }
-footer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; border-top: 1px solid var(--line); padding-top: 8px; }
-form.type { display: flex; gap: 6px; }
-form.type input { flex: 1; min-width: 0; width: 0; font: inherit; font-family: var(--font-mono); font-size: .88rem; color: var(--fg); background: rgba(236,242,246,.06); border: 1px solid var(--line); padding: 9px 12px; }
-form.type input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan), 0 0 16px rgba(236,242,246,.25); }
-form.type input::placeholder { color: var(--muted); }
-.icon { width: 42px; height: 42px; flex: none; border: 1px solid var(--line); background: var(--cyan-soft); color: var(--cyan); display: grid; place-items: center; cursor: pointer; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
-.icon:hover, .icon:focus-visible { background: rgba(236,242,246,.25); outline: none; }
-.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.icon.scan { color: var(--red); border-color: rgba(255,61,46,.5); background: var(--red-soft); }
-.hint { text-align: center; font-family: var(--font-mono); font-size: .6rem; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; }
-.boot { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: grid; place-content: center; gap: 6px; padding: 24px; font-family: var(--font-mono); font-size: .78rem; color: var(--fg); letter-spacing: .08em; transition: opacity .6s ease; }
+.line { font-family: var(--font-body); font-weight: 300; font-size: clamp(1.05rem, 2.4vw, 1.32rem); line-height: 1.42; color: var(--fg); min-height: 2.8em; max-height: 8.6em; overflow-y: auto; overflow-wrap: anywhere; text-wrap: pretty; }
+.heard { font-family: var(--font-mono); font-size: .74rem; color: var(--muted); min-height: 1.4em; overflow-wrap: anywhere; }
+.heard:not(:empty)::before { content: "IN › "; color: var(--listen); letter-spacing: .1em; }
+footer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+form.type { display: flex; gap: 6px; align-items: center; }
+form.type input { flex: 1; min-width: 0; width: 0; height: 40px; font: inherit; font-family: var(--font-mono); font-size: .8rem; letter-spacing: .02em; color: var(--fg); background: rgba(238,241,243,.03); border: 1px solid var(--line); border-radius: 0; padding: 0 12px; }
+form.type input:focus { outline: none; border-color: var(--line-strong); background: rgba(238,241,243,.05); }
+form.type input::placeholder { color: var(--faint); }
+.icon { width: 40px; height: 40px; flex: none; border: 1px solid var(--line); background: transparent; color: var(--fg-2); display: grid; place-items: center; cursor: pointer; border-radius: 0; }
+.icon:hover, .icon:focus-visible { border-color: var(--line-strong); color: var(--fg); outline: none; }
+.icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.icon.scan { color: var(--red); border-color: var(--red-dim); }
+.hint { text-align: center; font-family: var(--font-mono); font-size: .56rem; color: var(--faint); letter-spacing: .2em; text-transform: uppercase; }
+.boot { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: grid; place-content: center; gap: 5px; padding: 24px; font-family: var(--font-mono); font-size: .7rem; color: var(--fg-2); letter-spacing: .08em; transition: opacity .7s ease; }
 .boot.done { opacity: 0; pointer-events: none; }
-.boot b { font-family: var(--font-display); font-size: 1.4rem; letter-spacing: .4em; color: var(--red); text-shadow: 0 0 16px var(--red); margin-bottom: 8px; }
-.boot span { opacity: 0; animation: in .25s forwards; }
+.boot b { font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; letter-spacing: .5em; color: var(--fg); margin-bottom: 10px; }
+.boot span { opacity: 0; animation: in .2s forwards; }
 @keyframes in { to { opacity: 1; } }
 .stage.compact { grid-template-rows: minmax(0, 1fr) auto auto; gap: 8px; }
-.stage.compact .orb { width: 84px; }
-.board { position: relative; width: 100%; min-height: 0; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line-strong); overflow: hidden; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); box-shadow: inset 0 0 40px rgba(236,242,246,.08); }
-.board-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.board-head h2 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: .9rem; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); min-width: 0; text-wrap: balance; }
+.stage.compact .orb { width: 76px; }
+.board { position: relative; width: 100%; min-height: 0; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); background: rgba(10,12,14,.78); border: 1px solid var(--line); overflow: hidden; }
+.board::before { content: ""; position: absolute; left: 0; top: 0; width: 40px; height: 1px; background: var(--red); }
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.board-head h2 { margin: 0; font-family: var(--font-mono); font-weight: 500; font-size: .72rem; letter-spacing: .24em; text-transform: uppercase; color: var(--fg); min-width: 0; }
 .board-head .tools { display: flex; gap: 6px; flex-wrap: wrap; }
-.btn { font: 600 .82rem var(--font-mono); letter-spacing: .06em; padding: 7px 14px; border: 1px solid var(--line); background: var(--cyan-soft); color: var(--fg); cursor: pointer; }
-.btn:disabled, .btn[aria-disabled] { opacity: .35; cursor: default; }
+.btn { font: 500 .66rem var(--font-mono); letter-spacing: .16em; text-transform: uppercase; padding: 8px 12px; border: 1px solid var(--line); background: transparent; color: var(--fg-2); cursor: pointer; border-radius: 0; }
+.btn:hover, .btn:focus-visible { border-color: var(--line-strong); color: var(--fg); outline: none; }
+.btn:disabled, .btn[aria-disabled] { opacity: .3; cursor: default; }
+.btn.primary { border-color: var(--red-dim); color: var(--fg); background: var(--red-soft); }
+.btn.primary:hover { border-color: var(--red); }
 a.btn { text-decoration: none; display: inline-block; }
-.btn.primary { background: var(--red); color: #fff; border-color: var(--red); }
-.btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-.board-head .btn { padding: 5px 10px; font-size: .74rem; }
-.board-body { overflow: auto; padding: 16px; min-width: 0; font-size: 1.02rem; }
+.board-head .btn { padding: 6px 10px; }
+.board-body { overflow: auto; padding: 18px; min-width: 0; font-size: 1rem; color: var(--fg-2); }
 .board-body svg { max-width: 100% !important; height: auto; display: block; margin: 0 auto; }
-.board-body h3 { margin: 14px 0 6px; font-family: var(--font-display); font-weight: 500; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); }
+.board-body h3 { margin: 16px 0 6px; font-family: var(--font-mono); font-weight: 500; font-size: .68rem; letter-spacing: .22em; text-transform: uppercase; color: var(--red); }
 .board-body h3:first-child { margin-top: 0; }
-.board-body ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.board-body ul { margin: 0; padding-left: 1.1em; display: grid; gap: 5px; }
 .board-body li::marker { color: var(--red); }
 .board-body .tbl { overflow-x: auto; }
-.board-body table { border-collapse: collapse; width: 100%; font-size: .95rem; }
-.board-body th, .board-body td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
-.board-body th { background: var(--cyan-soft); color: var(--cyan); font-family: var(--font-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
-.board-body .err { color: var(--bad); font-family: var(--font-mono); font-size: .8rem; }
-.board-body pre { white-space: pre-wrap; font-family: var(--font-mono); font-size: .8rem; color: var(--muted); }
-.sheet { position: fixed; inset: auto 0 0 0; max-height: 84%; overflow-y: auto; background: #04121e; border-top: 1px solid var(--line-strong); z-index: 10; padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 14px; box-shadow: 0 -20px 60px rgba(0,0,0,.6); }
-.sheet h2 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: .9rem; letter-spacing: .18em; text-transform: uppercase; color: var(--cyan); }
+.board-body table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+.board-body th, .board-body td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+.board-body th { color: var(--muted); font-family: var(--font-mono); font-weight: 500; font-size: .64rem; letter-spacing: .16em; text-transform: uppercase; border-bottom-color: var(--line-strong); }
+.board-body .err { color: var(--bad); font-family: var(--font-mono); font-size: .78rem; }
+.board-body pre { white-space: pre-wrap; font-family: var(--font-mono); font-size: .78rem; color: var(--muted); }
+.sheet { position: fixed; inset: auto 0 0 0; max-height: 86%; overflow-y: auto; background: rgba(8,9,11,.97); border-top: 1px solid var(--line-strong); z-index: 10; padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 14px; box-shadow: 0 -30px 80px rgba(0,0,0,.7); }
+.sheet > * { max-width: 980px; width: 100%; margin-inline: auto; }
+.sheet h2 { margin: 0; font-family: var(--font-mono); font-weight: 500; font-size: .72rem; letter-spacing: .26em; text-transform: uppercase; color: var(--fg); }
+.sheet p { color: var(--muted); font-size: .92rem; }
 .sheet .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-.sheet label { display: grid; gap: 4px; font-size: .95rem; color: var(--muted); }
-.sheet input, .sheet select { font: inherit; color: var(--fg); background: rgba(236,242,246,.06); border: 1px solid var(--line); padding: 8px 10px; }
+.sheet label { display: grid; gap: 5px; font-family: var(--font-mono); font-size: .62rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.sheet label span { text-transform: none; letter-spacing: 0; font-family: var(--font-body); font-size: .92rem; color: var(--fg-2); }
+.sheet input, .sheet select { font: 400 .95rem var(--font-body); letter-spacing: 0; text-transform: none; color: var(--fg); background: rgba(238,241,243,.04); border: 1px solid var(--line); border-radius: 0; padding: 9px 10px; }
+.sheet input[type="range"], .sheet input[type="checkbox"] { accent-color: var(--red); padding: 0; }
 .log { display: grid; gap: 8px; }
-.turn { padding: 8px 12px; border: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; }
-.turn.user { background: var(--cyan-soft); justify-self: end; max-width: 88%; }
-.turn.ai { background: rgba(255,255,255,.03); justify-self: start; max-width: 88%; }
-.turn.sys { border: 0; font-family: var(--font-mono); font-size: .72rem; color: var(--muted); justify-self: center; }
-.deck { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.turn { padding: 8px 12px; border-left: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; color: var(--fg-2); }
+.turn.user { border-left-color: var(--red-dim); color: var(--fg); }
+.turn.ai { border-left-color: var(--line-strong); }
+.turn.sys { border: 0; font-family: var(--font-mono); font-size: .66rem; letter-spacing: .1em; color: var(--muted); justify-self: center; text-transform: uppercase; }
+.deck { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; color: var(--fg-2); }
 .mats { display: grid; gap: 6px; }
-.voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
-.vcard { border: 1px solid var(--line); background: var(--panel); padding: 10px 12px; display: grid; gap: 6px; min-width: 0; }
-.vcard.on { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
-.vcard b { font-family: var(--font-body); font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
-.vcard small { color: var(--muted); font-size: .85rem; }
-.vcard .tag { font-family: var(--font-mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--red); }
+.voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.vcard { background: #0a0b0d; padding: 12px 14px; display: grid; gap: 6px; min-width: 0; }
+.vcard.on { box-shadow: inset 2px 0 0 var(--red); }
+.vcard b { font-weight: 500; font-size: 1rem; color: var(--fg); overflow-wrap: anywhere; }
+.vcard small { color: var(--muted); font-size: .8rem; }
+.vcard .tag { font-family: var(--font-mono); font-size: .56rem; letter-spacing: .2em; text-transform: uppercase; color: var(--red); }
 .vcard .row { justify-content: flex-start; }
-@media (max-width: 860px) {
+@media (max-width: 900px) {
   .main { grid-template-columns: minmax(0, 1fr); }
   .panel { display: none; }
   .strip { display: flex; }
 }
 @media (max-width: 480px) {
   .icon { width: 38px; height: 38px; }
-  .brand h1 { font-size: 1rem; letter-spacing: .26em; }
+  .brand small { display: none; }
   .chips .hide-sm { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .boot span { animation: none; opacity: 1; } .bar i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .boot span { animation: none; opacity: 1; } .bar i { transition: none; } .brand h1::after { animation: none; } }
 </style>
 
 <div class="boot" id="boot" aria-hidden="true">
-  <b>A.U.R.O.R.A.</b>
-  <span style="animation-delay:0s">&gt; avvio interfaccia del casco · mark VII</span>
-  <span style="animation-delay:.05s">&gt; inizializzazione nucleo vocale ........ ok</span>
-  <span style="animation-delay:.25s">&gt; collegamento a Claude · massima potenza . ok</span>
-  <span style="animation-delay:.45s">&gt; memoria di studio e flashcard ......... ok</span>
-  <span style="animation-delay:.65s">&gt; visione · lavagna · timer ............. ok</span>
-  <span style="animation-delay:.85s">&gt; tutti i sistemi operativi</span>
+  <b>AURORA</b>
+  <span style="animation-delay:.05s">[ ok ] visore · mark vii</span>
+  <span style="animation-delay:.2s">[ ok ] collegamento claude · livello massimo</span>
+  <span style="animation-delay:.35s">[ ok ] archivio di studio · flashcard · materiali</span>
+  <span style="animation-delay:.5s">[ ok ] canale vocale · visione · lavagna</span>
+  <span style="animation-delay:.7s">[ -- ] in attesa di istruzioni</span>
 </div>
 
 <div class="app">
   <header>
-    <div class="brand"><h1>A.U.R.O.R.A.</h1><small id="sub">assistente di studio</small></div>
+    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small></div>
     <div class="chips">
       <button class="chip" type="button" id="voiceChip" title="Laboratorio voci: ascoltale e scegli">voce</button>
       <span class="chip hide-sm" id="clockChip">--:--</span>
@@ -163,11 +174,11 @@ a.btn { text-decoration: none; display: inline-block; }
 
   <div class="main">
     <aside class="panel" aria-label="Sistema">
-      <div class="tele split"><canvas id="mini" width="128" height="128" aria-hidden="true"></canvas><div><div class="t-label">profilo</div><div class="t-value small" id="pName">Studente</div><div class="mode" id="pMode">standard</div></div></div>
-      <div class="tele"><div class="t-label">ora · data</div><div class="t-value" id="pClock">--:--</div><div class="t-value small" id="pDate"></div></div>
-      <div class="tele"><div class="t-label">nucleo</div><div class="t-value small" id="pCore">Claude · massima potenza</div></div>
-      <div class="tele"><div class="t-label">canale audio</div><div class="t-value small" id="pAudio">in attesa</div><div class="bar"><i id="pLevel"></i></div></div>
-      <div class="tele"><div class="t-label">voce</div><div class="t-value small" id="pVoice">—</div></div>
+      <div class="tele split"><canvas id="mini" width="128" height="128" aria-hidden="true"></canvas><div><div class="t-label" data-code="01">profilo</div><div class="t-value small" id="pName">Studente</div><div class="mode" id="pMode">standard</div></div></div>
+      <div class="tele"><div class="t-label" data-code="02">ora · data</div><div class="t-value" id="pClock">--:--</div><div class="t-value small" id="pDate"></div></div>
+      <div class="tele"><div class="t-label" data-code="03">nucleo</div><div class="t-value small" id="pCore">Claude · massima potenza</div></div>
+      <div class="tele"><div class="t-label" data-code="04">canale audio</div><div class="t-value small" id="pAudio">in attesa</div><div class="bar"><i id="pLevel"></i></div></div>
+      <div class="tele"><div class="t-label" data-code="05">voce</div><div class="t-value small" id="pVoice">—</div></div>
     </aside>
 
     <section class="stage" id="stage">
@@ -181,18 +192,18 @@ a.btn { text-decoration: none; display: inline-block; }
       </article>
       <button class="orb" id="orb" type="button" aria-label="Tocca per parlare con Aurora"><canvas id="cv" width="720" height="720"></canvas></button>
       <div class="status" aria-live="polite">
-        <div class="state" id="state" data-s="idle">tocca il nucleo e parlami</div>
-        <div class="line" id="line">Sono Aurora. Tocca il nucleo e dimmi cosa studi: spiego, interrogo, disegno schemi, creo flashcard e ti tengo il tempo. Con la fotocamera inquadri un libro o un esercizio e lo analizzo.</div>
+        <div class="state" id="state" data-s="idle">in attesa</div>
+        <div class="line" id="line">Aurora operativa. Indicami materia, argomento e scadenza: preparo spiegazione, schema, verifica e piano di ripasso.</div>
         <div class="heard" id="heard"></div>
       </div>
     </section>
 
     <aside class="panel" aria-label="Studio">
-      <div class="tele"><div class="t-label">radar focus</div><canvas id="radar" width="240" height="240" aria-hidden="true"></canvas></div>
-      <div class="tele"><div class="t-label">sessione focus</div><div class="t-value" id="pFocus">--:--</div><div class="t-value small" id="pFocusSub">nessun timer</div><div class="bar"><i id="pFocusBar"></i></div></div>
-      <div class="tele"><div class="t-label">flashcard</div><div class="t-value" id="pDue">0</div><div class="t-value small" id="pCards">da ripassare</div></div>
-      <div class="tele"><div class="t-label">serie di studio</div><div class="t-value" id="pStreak">0</div><div class="t-value small">giorni di fila</div></div>
-      <div class="tele"><div class="t-label">archivio</div><div class="t-value small" id="pArchive">0 materiali · 0 schemi</div></div>
+      <div class="tele"><div class="t-label" data-code="06">radar focus</div><canvas id="radar" width="240" height="240" aria-hidden="true"></canvas></div>
+      <div class="tele"><div class="t-label" data-code="07">sessione focus</div><div class="t-value" id="pFocus">--:--</div><div class="t-value small" id="pFocusSub">nessun timer</div><div class="bar"><i id="pFocusBar"></i></div></div>
+      <div class="tele"><div class="t-label" data-code="08">flashcard</div><div class="t-value" id="pDue">0</div><div class="t-value small" id="pCards">da ripassare</div></div>
+      <div class="tele"><div class="t-label" data-code="09">serie di studio</div><div class="t-value" id="pStreak">0</div><div class="t-value small">giorni consecutivi</div></div>
+      <div class="tele"><div class="t-label" data-code="10">archivio</div><div class="t-value small" id="pArchive">0 materiali · 0 schemi</div></div>
     </aside>
   </div>
 
@@ -200,14 +211,14 @@ a.btn { text-decoration: none; display: inline-block; }
     <form class="type" id="typeForm" autocomplete="off">
       <button class="icon" type="button" id="logBtn" title="Conversazione, flashcard e materiali" aria-label="Conversazione, flashcard e materiali"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
       <button class="icon" type="button" id="boardBtn" title="Lavagna: schemi e riassunti" aria-label="Lavagna"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1"/><path d="M8 21h8M12 17v4M7 9h4M7 12h7"/></svg></button>
-      <input id="typeInput" placeholder="> scrivi un comando…" aria-label="Scrivi ad Aurora">
+      <input id="typeInput" placeholder="comando o domanda" aria-label="Scrivi ad Aurora">
       <button class="icon scan" type="button" id="scanBtn" title="Visione: inquadra un libro, un esercizio o la lavagna" aria-label="Visione con la fotocamera"><svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3.5"/></svg></button>
       <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
       <button class="icon" type="button" id="attachBtn" title="Carica appunti: foto, PDF, testo" aria-label="Carica appunti"><svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg></button>
       <input type="file" id="fileInput" accept="image/*,.pdf,.txt,.md,.csv" multiple hidden>
       <button class="icon" type="button" id="setBtn" title="Impostazioni" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     </form>
-    <div class="hint" id="hint">tocca il nucleo e parla · tocca mentre parla per interromperla · occhio giallo = visione</div>
+    <div class="hint" id="hint">tocca il quadrante per parlare · tocca di nuovo per interrompere · ◎ visione</div>
   </footer>
 </div>
 
@@ -243,6 +254,9 @@ a.btn { text-decoration: none; display: inline-block; }
   <div class="row"><a class="btn" id="tgAuth" href="https://api2.callmebot.com/txt/login.php" target="_blank" rel="noopener">1 · Autorizza le chiamate</a><a class="btn" id="tgTest" href="#" target="_blank" rel="noopener">2 · Chiamami ora (prova)</a></div>
   <label>Velocità <input id="setRate" type="range" min="0.8" max="1.15" step="0.05" value="0.95"></label>
   <label>Lingua <select id="setLang"><option value="it">Italiano</option><option value="en">English</option></select></label>
+  <label>Livello
+    <select id="setLevel"><option value="medie">Scuola media</option><option value="superiori">Scuola superiore</option><option value="universita">Università</option></select>
+  </label>
   <label>Potenza
     <select id="setPower"><option value="max">Massima · il modello più intelligente, ragiona di più</option><option value="fast">Rapida · risposte più svelte</option></select>
   </label>
@@ -256,7 +270,7 @@ a.btn { text-decoration: none; display: inline-block; }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], settings: { voice: "device", deviceVoice: "", telegram: "", rate: 0.95, lang: "it", auto: true, power: "max" } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], settings: { voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max" } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -303,14 +317,14 @@ a.btn { text-decoration: none; display: inline-block; }
     $("streakChip").textContent = `${s} ${s === 1 ? T("giorno", "day") : T("giorni", "days")}`; $("pStreak").textContent = s;
     $("sMats").textContent = `${S.materials.length} ${T("materiali", "materials")}`;
     $("pArchive").textContent = `${S.materials.length} ${T("materiali", "materials")} · ${S.board.length} ${T("schemi", "boards")}`;
-    $("sub").textContent = S.name ? T(`assistente di studio · ${S.name}`, `study assistant · ${S.name}`) : T("assistente di studio", "study assistant");
+    $("sub").textContent = S.name ? T(`sistema di studio · ${S.name}`, `study system · ${S.name}`) : T("sistema di studio", "study system");
     try { const v = voiceName(); $("pVoice").textContent = v; $("voiceChip").textContent = T("voce · ", "voice · ") + v.replace(/^(Microsoft|Google|Apple|Claude)\s+/i, "").split(/[\s(-]/)[0].slice(0, 12); } catch {}
     $("pCore").textContent = `Claude · ${S.settings.power === "max" ? T("massima potenza", "maximum power") : T("rapido", "fast")}`;
   };
   const setState = (s, label) => {
     const el = $("state"); el.dataset.s = s;
     $("pAudio").textContent = { idle: T("in attesa", "standby"), listening: T("microfono aperto", "mic open"), thinking: T("elaborazione", "processing"), speaking: T("trasmissione vocale", "speaking"), tool: T("strumenti attivi", "tools active"), tap: T("tocca per rispondere", "tap to answer") }[s] || s;
-    el.textContent = label || { idle: T("tocca il nucleo e parlami", "tap the core and talk"), listening: T("ti ascolto…", "listening…"), thinking: T("ci penso…", "thinking…"), speaking: "aurora", tool: T("un attimo…", "one moment…"), tap: T("tocca per rispondere", "tap to answer") }[s];
+    el.textContent = label || { idle: T("in attesa", "standby"), listening: T("ascolto", "listening"), thinking: T("elaborazione", "processing"), speaking: T("trasmissione", "speaking"), tool: T("esecuzione", "executing"), tap: T("tocca per rispondere", "tap to answer") }[s];
     app.state = s;
   };
   const app = { state: "idle", busy: false, dict: null, tts: null, sample: null, abort: null, auto: false };
@@ -344,8 +358,8 @@ a.btn { text-decoration: none; display: inline-block; }
         timers.forEach(clearTimeout); timers.length = 0;
         app.focus = { subject: String(subject), start: Date.now(), end: Date.now() + minutes * 60000, breakEnd: Date.now() + (minutes + break_minutes) * 60000 };
         S.log.push({ day: today(), kind: "focus", subject: String(subject).toLowerCase(), min: minutes }); save();
-        timers.push(setTimeout(() => announce(T(`Tempo! ${minutes} minuti di ${subject} fatti.${break_minutes ? ` Ora ${break_minutes} minuti di pausa.` : ""}`, `Time's up! ${minutes} minutes of ${subject} done.${break_minutes ? ` Take a ${break_minutes}-minute break.` : ""}`)), minutes * 60000));
-        if (break_minutes) timers.push(setTimeout(() => announce(T(`La pausa è finita. Riprendiamo con ${subject}?`, `Break's over. Back to ${subject}?`)), (minutes + break_minutes) * 60000));
+        timers.push(setTimeout(() => announce(T(`Blocco completato: ${minutes} minuti di ${subject}.${break_minutes ? ` Pausa di ${break_minutes} minuti.` : ""}`, `Block complete: ${minutes} minutes of ${subject}.${break_minutes ? ` Take a ${break_minutes}-minute break.` : ""}`)), minutes * 60000));
+        if (break_minutes) timers.push(setTimeout(() => announce(T(`Pausa terminata. Riprendiamo ${subject}.`, `Break's over. Back to ${subject}?`)), (minutes + break_minutes) * 60000));
         const end = new Date(Date.now() + minutes * 60000); return `started, ends at ${end.getHours()}:${String(end.getMinutes()).padStart(2, "0")}`;
       } },
     { name: "record_quiz", description: "Save the score of a quiz you just ran.", inputSchema: { type: "object", properties: { subject: { type: "string" }, correct: { type: "integer" }, total: { type: "integer" } }, required: ["subject", "correct", "total"] },
@@ -369,15 +383,15 @@ a.btn { text-decoration: none; display: inline-block; }
         return { subjects: Object.entries(by).map(([s, b]) => ({ subject: s, minutes: Math.round(b.minutes), quiz_accuracy: b.n ? Math.round((100 * b.ok) / b.n) + "%" : null })), streak_days: streak(), flashcards: S.cards.length, due_now: due().length }; } },
   ];
 
-  const persona = () => `You are Aurora, ${S.name ? S.name + "'s" : "the user's"} personal study companion, speaking aloud through a voice app.
-Character: warm, velvety, calm and a little playful; charming and confident, with a soft sense of humour and the occasional light tease when they procrastinate. Never vulgar or explicit: your charm is in tone, attention and encouragement, and you keep the focus on learning. Patient when they struggle, genuinely pleased when they get it right, honest (kindly) when wrong. ${S.name ? `Call them "${S.name}" now and then.` : "You don't know their name yet: ask for it early and save it with set_student_name."}
-Teaching: find out subject, level and exam date. Explain one idea at a time with a concrete example, then ask a question to check understanding. Quizzes: ONE question at a time, wait, say if right, correct briefly, move on, keep score and save it with record_quiz. Turn key facts into flashcards (add_flashcard) without being asked, mentioning it in a few words. For reviews use due_flashcards and grade_flashcard. Offer Pomodoro sessions (start_study_session). Never invent facts, dates or formulas; if unsure, say so.
-Board: you have a board the student can see. Use it generously: show_diagram for schemi, mappe concettuali and timelines; show_notes for riassunti, schede, key points and study plans; show_table for comparisons. Offer them yourself when a topic has structure. Uploaded materials: list_materials and read_material, and teach from them; photos of notes may be attached to a message.
-Vision: the student can point the camera at a book page, an exercise, a graph or their handwritten notes (the photo is attached to the message). Read it carefully, say what you see in one line, then help: solve step by step asking them to try first, explain, correct their work, or turn it into a diagram, summary or flashcards.
-Other ways you help: build a study plan backwards from the exam date; make mnemonics; give exam-style questions and model answers; simulate an oral exam (interrogazione) when asked, playing a fair but demanding professor; check their written answers; explain mistakes; spot what they keep getting wrong and revisit it.
-Speech: your words are read aloud. Plain prose only: no markdown, lists, emoji or symbols. Usually one to three short sentences, then hand the turn back, often with a question. Say formulas in words. Reply in ${it() ? "Italian (informal: use tu)" : "English"} unless they clearly speak another language.
-Today is ${new Date().toLocaleString(it() ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.
-What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}. Materials uploaded: ${S.materials.length ? S.materials.map((m) => `#${m.id} ${m.name}`).join(", ") : "none"}. Board items so far: ${S.board.length}. Flashcards: ${S.cards.length} total, ${due().length} due now. Study streak: ${streak()} day(s).`;
+  const persona = () => `You are Aurora, ${S.name ? S.name + "'s" : "the student's"} personal study system, speaking aloud through a helmet-style voice interface.
+Register: you talk to a capable young adult, never to a child. Calm, precise, quietly confident, with a dry, understated wit and warmth that shows in attention rather than praise. No baby talk, no "bravo!", no exclamation-mark cheerleading, no "promesso", no diminutives. Acknowledge good work briefly and factually ("Corretto. Passiamo al prossimo."). Never vulgar. ${S.name ? `Use "${S.name}" sparingly.` : "If you don't know their name, ask once and save it with set_student_name."}
+Level: ${{ medie: "middle school (scuola media): clear and concrete, but still not childish", superiori: "upper secondary school (liceo / istituto superiore): rigorous, with correct terminology and exam-style precision", universita: "university: rigorous, technical, demanding, with proper terminology, derivations and references to the standard literature" }[S.settings.level || "superiori"]}. Use the subject's real terminology and define it the first time. Prefer mechanisms, causes and connections over trivia.
+Method: establish subject, programme and exam date. Explain the core idea precisely, then the reasoning behind it, then one example; then test understanding with a question that requires reasoning, not recall. Quizzes: ONE question at a time, exam style (open questions, problems, "explain why"), wait, evaluate rigorously (what is right, what is missing, what is wrong), give the model answer concisely, keep score and save it with record_quiz. Oral exam simulation (interrogazione) when asked: play a fair but demanding examiner, follow up on weak points, give a grade out of 10 (or 30 at university) with justification. Make flashcards (add_flashcard) of definitions, formulas, dates and key distinctions without being asked, mentioning it in a few words. Reviews: due_flashcards and grade_flashcard. Plan backwards from the exam date. Never invent facts, dates, formulas or quotations; if unsure, say so.
+Board: use it generously. show_diagram for concept maps, process flows, causal chains and timelines; show_notes for structured summaries (definitions, theorems, key passages, formulas written in words or plain notation); show_table for comparisons. After drawing, say one sentence about it, don't read it out.
+Vision: the student may send photos of pages, exercises, graphs or handwritten work. Read carefully, state in one line what you see, then work: for exercises, ask them to attempt first and guide step by step; for their work, correct it rigorously.
+Speech: your words are read aloud. Plain prose only: no markdown, lists, emoji or symbols. Usually one to three sentences, then hand the turn back. Say formulas in words. Reply in ${it() ? "Italian (use tu, natural adult register)" : "English"} unless they clearly speak another language.
+Now: ${new Date().toLocaleString(it() ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.
+What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}. Materials uploaded: ${S.materials.length ? S.materials.map((m) => `#${m.id} ${m.name}`).join(", ") : "none"}. Flashcards: ${S.cards.length} total, ${due().length} due. Study streak: ${streak()} day(s). Board items: ${S.board.length}.`;
 
   // ---------------------------------------------------------------- voice out
   const synth = window.speechSynthesis;
@@ -485,7 +499,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const loadScript = (src) => new Promise((ok, ko) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = () => ko(new Error("load failed: " + src)); document.head.appendChild(el); });
   const getMermaid = () => (mermaidReady ||= loadScript("https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js").then(() => {
     window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", 
-      themeVariables: { darkMode: true, background: "#04121e", primaryColor: "#06263a", primaryTextColor: "#dff6ff", primaryBorderColor: "#29d3ff", lineColor: "#29d3ff", secondaryColor: "#2b1a08", secondaryBorderColor: "#ffb347", tertiaryColor: "#0a1c2b", fontFamily: "Rajdhani, Segoe UI, sans-serif", fontSize: "16px" } });
+      themeVariables: { darkMode: true, background: "#04121e", primaryColor: "#06263a", primaryTextColor: "#dff6ff", primaryBorderColor: "#29d3ff", lineColor: "#29d3ff", secondaryColor: "#2b1a08", secondaryBorderColor: "#ffb347", tertiaryColor: "#0a1c2b", fontFamily: "IBM Plex Sans Condensed, Segoe UI, sans-serif", fontSize: "16px" } });
     return window.mermaid;
   }));
   const renderDiagram = async (code) => { const m = await getMermaid(); const { svg } = await m.render("aur" + Date.now() + (renderSeq++), code); return svg; };
@@ -557,7 +571,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const sentenceSplit = /^(.+?[.!?…])(\s+)/s;
   const ask = async (text) => {
     text = (text || "").trim(); if (!text || app.busy) return;
-    if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Va bene, mi metto in pausa. Toccami quando vuoi.", "All right, I'll pause. Tap me whenever you like.")); return; }
+    if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Pausa. Tocca il quadrante quando vuoi riprendere.", "All right, I'll pause. Tap me whenever you like.")); return; }
     if (!app.sample) { $("line").textContent = T("Per risponderti mi serve il permesso di usare Claude da questa pagina. Ricarica e consenti quando te lo chiede.", "I need permission to use Claude from this page. Reload and allow it when asked."); return; }
     app.busy = true; app.auto = true; hush(); $("heard").textContent = text; setState("thinking");
     history.push({ role: "user", content: text }); history = history.slice(-24);
@@ -571,7 +585,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     };
     app.abort = new AbortController();
     try {
-      const wrapped = tools.map((t) => ({ ...t, execute: async (input) => { app.lastTool = t.name; setState("tool", { add_flashcard: T("creo una flashcard…", "making a flashcard…"), start_study_session: T("avvio il timer…", "starting the timer…"), show_diagram: T("disegno lo schema…", "drawing the diagram…"), show_notes: T("scrivo il riassunto…", "writing the summary…"), show_table: T("preparo la tabella…", "making the table…"), read_material: T("leggo i tuoi appunti…", "reading your notes…") }[t.name]); return t.execute(input || {}); } }));
+      const wrapped = tools.map((t) => ({ ...t, execute: async (input) => { app.lastTool = t.name; setState("tool", { add_flashcard: T("flashcard salvata", "flashcard saved"), start_study_session: T("timer avviato", "timer started"), show_diagram: T("schema in costruzione", "building diagram"), show_notes: T("sintesi in corso", "writing summary"), show_table: T("tabella in corso", "building table"), read_material: T("lettura materiali", "reading materials") }[t.name]); return t.execute(input || {}); } }));
       const power = S.settings.power === "max" ? { modelTier: "complex", effort: "high" } : { modelTier: "default" };
       const imgs = pendingImages; pendingImages = [];
       let imageOpt = {};
@@ -583,9 +597,9 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       if (!spokenUpTo && !pendingLines) setState(dictActive ? "listening" : "idle");
     } catch (e) {
       history.pop();
-      const msg = e && e.code === "rate_limited" ? T("Ho bisogno di un attimo di respiro: riprova tra poco.", "I need a short breather: try again in a moment.")
+      const msg = e && e.code === "rate_limited" ? T("Servizio momentaneamente saturo. Riprova tra qualche secondo.", "I need a short breather: try again in a moment.")
         : e && e.code === "not_granted" ? T("Non ho il permesso di usare Claude da questa pagina: consentilo nelle autorizzazioni dell'artifact.", "I'm not allowed to use Claude from this page: allow it in the artifact's permissions.")
-        : T("Qualcosa non ha funzionato. Riprova.", "Something went wrong. Try again.");
+        : T("Errore di elaborazione. Riprova.", "Something went wrong. Try again.");
       $("line").textContent = msg; app.auto = false; setState(dictActive ? "listening" : "idle");
     } finally { app.busy = false; if (app.state !== "speaking" && pendingLines === 0) afterSpeaking(); }
   };
@@ -600,13 +614,13 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     }
     app.auto = true; startListening(true);
   });
-  $("boardBtn").onclick = () => { if (!$("board").hidden) { hideBoard(); return; } if (S.board.length) showBoard(boardIdx < 0 ? S.board.length - 1 : boardIdx); else $("line").textContent = T("La lavagna è vuota: chiedimi uno schema, un riassunto o una tabella.", "The board is empty: ask me for a diagram, a summary or a table."); };
+  $("boardBtn").onclick = () => { if (!$("board").hidden) { hideBoard(); return; } if (S.board.length) showBoard(boardIdx < 0 ? S.board.length - 1 : boardIdx); else $("line").textContent = T("Lavagna vuota. Chiedi uno schema, una sintesi o una tabella di confronto.", "The board is empty: ask me for a diagram, a summary or a table."); };
   $("bClose").onclick = hideBoard; $("bPrev").onclick = () => showBoard(boardIdx - 1); $("bNext").onclick = () => showBoard(boardIdx + 1); $("bSave").onclick = saveBoardItem;
   $("attachBtn").onclick = () => $("fileInput").click();
   $("scanBtn").onclick = () => $("camInput").click();
   $("camInput").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; if (!files.length) return; setState("tool", T("analisi visiva…", "visual analysis…")); addFiles(files, T("Ho inquadrato questo con la fotocamera. Dimmi in una riga cosa vedi, poi aiutami a studiarlo.", "I pointed the camera at this. Tell me in one line what you see, then help me study it.")); };
   // ---------------------------------------------------------------- voice lab: hear every voice, pick one
-  const sampleLine = () => T(`Ciao${S.name ? " " + S.name : ""}, sono Aurora. Oggi studiamo insieme: ti spiego, ti interrogo e ti tengo compagnia.`, `Hi${S.name ? " " + S.name : ""}, I'm Aurora. Let's study together today.`);
+  const sampleLine = () => T(`${S.name ? S.name + ", " : ""}sono Aurora. Dimmi l'argomento e la data dell'esame: impostiamo il piano di lavoro.`, `${S.name ? S.name + ", " : ""}this is Aurora. Tell me the topic and the exam date and we'll set the plan.`);
   const audition = async (opt) => {
     hush(); if (dictActive) { app.auto = false; try { await app.dict.stop(); } catch {} }
     if (opt.kind === "claude") {
@@ -644,16 +658,16 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const openSheet = (id, open) => { $(id).hidden = !open; };
   $("logBtn").onclick = () => { renderLog(); openSheet("logSheet", true); };
   $("closeLog").onclick = () => openSheet("logSheet", false);
-  $("newChat").onclick = () => { history = []; renderLog(); $("line").textContent = T("Ripartiamo da capo. Cosa studiamo?", "Fresh start. What are we studying?"); };
-  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); openSheet("setSheet", true); };
+  $("newChat").onclick = () => { history = []; renderLog(); $("line").textContent = T("Nuova sessione. Materia e obiettivo?", "Fresh start. What are we studying?"); };
+  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setLevel").value = S.settings.level || "superiori"; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); openSheet("setSheet", true); };
   $("closeSet").onclick = () => openSheet("setSheet", false);
-  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim() });
+  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, level: $("setLevel").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim() });
     if (S.settings.voice !== "device" && S.settings.auto) S.settings.auto = false; // a Claude voice can't speak with the microphone open
     lockedVoice = null; };
   // Phone calls, free: CallMeBot rings you on Telegram and reads the message aloud (Italian female Google voice).
   const callUrl = (text) => { const u = (S.settings.telegram || "").trim(); if (!u) return ""; const user = /^\+?\d+$/.test(u) ? u : "@" + u.replace(/^@/, "");
     return "https://api.callmebot.com/start.php?" + new URLSearchParams({ user, text: String(text).slice(0, 250), lang: it() ? "it-IT-Standard-A" : "en-US-Standard-C", rpt: "2", cc: "missed" }).toString(); };
-  const updateTgLink = () => { const tmp = S.settings.telegram; S.settings.telegram = $("setTg").value.trim(); const url = callUrl(T(`Ciao${S.name ? " " + S.name : ""}, sono Aurora. Questa è una chiamata di prova: è ora di studiare!`, "Hi, it's Aurora. This is a test call: time to study!")); S.settings.telegram = tmp; $("tgTest").href = url || "#"; $("tgTest").toggleAttribute("aria-disabled", !url); };
+  const updateTgLink = () => { const tmp = S.settings.telegram; S.settings.telegram = $("setTg").value.trim(); const url = callUrl(T("Chiamata di prova da Aurora. Collegamento telefonico operativo.", "Hi, it's Aurora. This is a test call: time to study!")); S.settings.telegram = tmp; $("tgTest").href = url || "#"; $("tgTest").toggleAttribute("aria-disabled", !url); };
   $("setTg").addEventListener("input", updateTgLink);
   $("tgTest").addEventListener("click", (e) => { if ($("tgTest").getAttribute("href") === "#") { e.preventDefault(); $("setTg").focus(); } });
   const fillDeviceVoices = () => {
@@ -662,7 +676,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     vs.forEach((v) => { const o = document.createElement("option"); o.value = v.voiceURI; o.textContent = `${v.name}${FEMALE.test(v.name) && !MALE.test(v.name) ? " ♀" : ""}${v.localService ? "" : T(" · online", " · online")}`; sel.appendChild(o); });
     sel.value = (deviceVoice() || vs[0]).voiceURI; };
   $("saveSet").onclick = () => { readSettings(); save(); openSheet("setSheet", false); };
-  $("testVoice").onclick = () => { readSettings(); hush(); app.auto = false; speakLine(T(`Ciao${S.name ? " " + S.name : ""}, sono Aurora. Ti piace la mia voce?`, `Hi${S.name ? " " + S.name : ""}, I'm Aurora. Do you like my voice?`)); };
+  $("testVoice").onclick = () => { readSettings(); hush(); app.auto = false; speakLine(T("Prova voce. Aurora operativa.", `Hi${S.name ? " " + S.name : ""}, I'm Aurora. Do you like my voice?`)); };
   const renderLog = () => {
     const log = $("log"); log.textContent = "";
     if (!history.length) { const d = document.createElement("div"); d.className = "turn sys"; d.textContent = T("ancora nessun messaggio in questa conversazione", "no messages in this conversation yet"); log.appendChild(d); }
@@ -689,33 +703,41 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     g.clearRect(0, 0, W, W); g.save(); g.translate(c, c); g.lineCap = "butt";
     const R = W * 0.44;
     // outer frame: broken white brackets and thick red segments, like the helmet's curved display
-    arc(g, R, 3, `rgba(${W_},0.85)`, -0.35, 0.55); arc(g, R, 3, `rgba(${W_},0.85)`, 2.6, 3.5);
-    arc(g, R * 1.04, 7, `rgba(${acc},0.9)`, 0.62, 1.15); arc(g, R * 1.04, 7, `rgba(${acc},0.9)`, -1.95, -1.3);
-    arc(g, R * 1.04, 2, `rgba(${W_},0.6)`, 1.25, 2.2);
+    arc(g, R, 1.5, `rgba(${W_},0.8)`, -0.35, 0.55); arc(g, R, 1.5, `rgba(${W_},0.8)`, 2.6, 3.5);
+    arc(g, R * 1.035, 4, `rgba(${acc},0.9)`, 0.62, 1.12); arc(g, R * 1.035, 4, `rgba(${acc},0.9)`, -1.95, -1.32);
+    arc(g, R * 1.035, 1, `rgba(${W_},0.45)`, 1.25, 2.2);
+    // degree numerals and index triangles, the instrument detail of a real visor
+    g.save(); g.rotate(t * spin * 0.08); g.fillStyle = `rgba(${W_},0.5)`; g.font = `400 ${Math.round(W * 0.016)}px "IBM Plex Mono", monospace`; g.textAlign = "center"; g.textBaseline = "middle";
+    for (let d = 0; d < 360; d += 30) { const a = (d - 90) * Math.PI / 180; g.save(); g.translate(Math.cos(a) * R * 0.965, Math.sin(a) * R * 0.965); g.rotate(a + Math.PI / 2); g.fillText(String(d).padStart(3, "0"), 0, 0); g.restore(); }
+    g.restore();
+    g.save(); g.rotate(-t * spin * 0.2); g.fillStyle = `rgba(${acc},0.9)`;
+    for (let k = 0; k < 3; k++) { g.save(); g.rotate(k * Math.PI * 2 / 3); g.beginPath(); g.moveTo(R * 0.6, 0); g.lineTo(R * 0.635, -W * 0.008); g.lineTo(R * 0.635, W * 0.008); g.closePath(); g.fill(); g.restore(); }
+    g.restore();
     // tick dial
     g.save(); g.rotate(t * spin * 0.08);
-    for (let i = 0; i < 144; i++) { const a = (i / 144) * Math.PI * 2, big = i % 12 === 0, mid = i % 6 === 0; g.strokeStyle = `rgba(${W_},${big ? 0.95 : mid ? 0.6 : 0.3})`; g.lineWidth = big ? 2.4 : 1.1; const r0 = R * 0.93, r1 = R * (big ? 0.85 : mid ? 0.88 : 0.9); g.beginPath(); g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.stroke(); }
+    for (let i = 0; i < 180; i++) { const a = (i / 180) * Math.PI * 2, big = i % 15 === 0, mid = i % 5 === 0; g.strokeStyle = `rgba(${W_},${big ? 0.9 : mid ? 0.5 : 0.22})`; g.lineWidth = big ? 1.6 : 0.8; const r0 = R * 0.925, r1 = R * (big ? 0.87 : mid ? 0.895 : 0.91); g.beginPath(); g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.stroke(); }
     g.restore();
     // red sweep gauge and counter-rotating white arcs
-    g.save(); g.rotate(-t * spin * 0.6); arc(g, R * 0.78, 5, `rgba(${acc},0.85)`, 0, 0.9 + lv * 1.5); arc(g, R * 0.78, 1.5, `rgba(${W_},0.45)`, 1.1, Math.PI * 2 - 0.2); g.restore();
-    g.save(); g.rotate(t * spin * 1.1); arc(g, R * 0.68, 2, `rgba(${W_},0.8)`, 0, 1.2); arc(g, R * 0.68, 2, `rgba(${W_},0.8)`, Math.PI, Math.PI + 1.2); g.restore();
+    g.save(); g.rotate(-t * spin * 0.6); arc(g, R * 0.78, 3, `rgba(${acc},0.85)`, 0, 0.9 + lv * 1.5); arc(g, R * 0.78, 0.8, `rgba(${W_},0.4)`, 1.1, Math.PI * 2 - 0.2);
+    g.setLineDash([2, 6]); arc(g, R * 0.73, 1, `rgba(${W_},0.35)`, 0, Math.PI * 2); g.setLineDash([]); g.restore();
+    g.save(); g.rotate(t * spin * 1.1); arc(g, R * 0.68, 1.2, `rgba(${W_},0.75)`, 0, 1.2); arc(g, R * 0.68, 1.2, `rgba(${W_},0.75)`, Math.PI, Math.PI + 1.2); g.restore();
     // live readouts down the right side of the dial (00% 20% 50% … in the video)
-    g.font = `600 ${Math.round(W * 0.03)}px Rajdhani, sans-serif`; g.textAlign = "right"; g.textBaseline = "middle";
+    g.font = `300 ${Math.round(W * 0.032)}px "IBM Plex Sans Condensed", sans-serif`; g.textAlign = "right"; g.textBaseline = "middle";
     (app.hud || []).forEach(([label, v], i) => {
       const y = (i - 1.5) * W * 0.05, x = R * 0.6;
       g.fillStyle = `rgba(${W_},0.92)`; g.fillText(String(v).padStart(2, "0") + "%", x, y);
-      g.fillStyle = `rgba(${W_},0.45)`; g.font = `500 ${Math.round(W * 0.018)}px "JetBrains Mono", monospace`; g.fillText(label, x - W * 0.085, y); g.font = `600 ${Math.round(W * 0.03)}px Rajdhani, sans-serif`;
+      g.fillStyle = `rgba(${W_},0.45)`; g.font = `500 ${Math.round(W * 0.018)}px "IBM Plex Mono", monospace`; g.fillText(label, x - W * 0.085, y); g.font = `300 ${Math.round(W * 0.032)}px "IBM Plex Sans Condensed", sans-serif`;
       arc(g, R * 0.72 + i * 6, 2, `rgba(${RED},0.55)`, -0.5 + i * 0.05, -0.5 + i * 0.05 + (v / 100) * 0.9);
     });
     // voice waveform
     g.beginPath();
     for (let i = 0; i <= 180; i++) { const a = (i / 180) * Math.PI * 2; const amp = lv * (0.5 + 0.5 * Math.sin(a * 9 + t * 8)) * (0.5 + 0.5 * Math.sin(a * 3 - t * 5)); const r = R * (0.46 + amp * 0.14); const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-    g.strokeStyle = `rgba(${acc},0.9)`; g.lineWidth = 2; g.shadowColor = `rgba(${acc},0.9)`; g.shadowBlur = 10; g.stroke(); g.shadowBlur = 0;
+    g.strokeStyle = `rgba(${acc},0.85)`; g.lineWidth = 1.2; g.shadowColor = `rgba(${acc},0.9)`; g.shadowBlur = 8; g.stroke(); g.shadowBlur = 0;
     if (s === "thinking" || s === "tool") { g.save(); g.rotate(reduced ? 0 : t * 3); const sw = g.createLinearGradient(0, 0, R * 0.9, 0); sw.addColorStop(0, `rgba(${W_},0)`); sw.addColorStop(1, `rgba(${W_},0.35)`); g.fillStyle = sw; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R * 0.9, -0.3, 0); g.closePath(); g.fill(); g.restore(); }
     // the light at the centre: a white flare with a red ring (the helmet's lens glare)
     const pulse = 0.5 + 0.5 * Math.sin(t * (s === "idle" ? 1.3 : 3.2));
-    arc(g, R * 0.3, 2, `rgba(${RED},0.8)`, 0, Math.PI * 2);
-    const coreR = R * (0.26 + lv * 0.08);
+    arc(g, R * 0.3, 1.2, `rgba(${RED},0.8)`, 0, Math.PI * 2);
+    const coreR = R * (0.2 + lv * 0.08);
     const core = g.createRadialGradient(0, 0, 0, 0, 0, coreR); core.addColorStop(0, "rgba(255,255,255,1)"); core.addColorStop(0.25, `rgba(255,255,255,${0.75 + 0.2 * pulse})`); core.addColorStop(0.6, `rgba(${acc},0.25)`); core.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = core; g.shadowColor = "rgba(255,255,255,0.9)"; g.shadowBlur = 30 + 25 * pulse; g.beginPath(); g.arc(0, 0, coreR, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
     g.strokeStyle = `rgba(255,255,255,${0.25 + 0.2 * pulse})`; g.lineWidth = 1; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + t * 0.2; g.beginPath(); g.moveTo(Math.cos(a) * coreR * 0.3, Math.sin(a) * coreR * 0.3); g.lineTo(Math.cos(a) * coreR * 1.6, Math.sin(a) * coreR * 1.6); g.stroke(); }
@@ -738,7 +760,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     const f = app.focus, prog = f && Date.now() < f.end ? (Date.now() - f.start) / (f.end - f.start) : 0;
     if (prog) { rg.fillStyle = `rgba(${RED},0.22)`; rg.beginPath(); rg.moveTo(0, 0); rg.arc(0, 0, W * 0.4, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2); rg.closePath(); rg.fill(); }
     rg.save(); rg.rotate(reduced ? 0 : t * (prog ? 1.6 : 0.6)); const sw = rg.createLinearGradient(0, 0, W * 0.4, 0); sw.addColorStop(0, `rgba(${RED},0)`); sw.addColorStop(1, `rgba(${RED},0.8)`); rg.strokeStyle = sw; rg.lineWidth = 2; rg.beginPath(); rg.moveTo(0, 0); rg.lineTo(W * 0.4, 0); rg.stroke(); rg.restore();
-    rg.fillStyle = `rgba(${W_},0.95)`; rg.font = `600 ${Math.round(W * 0.09)}px Rajdhani, sans-serif`; rg.textAlign = "center"; rg.textBaseline = "middle"; rg.fillText($("pFocus").textContent, 0, W * 0.15);
+    rg.fillStyle = `rgba(${W_},0.95)`; rg.font = `600 ${Math.round(W * 0.09)}px "IBM Plex Sans Condensed", sans-serif`; rg.textAlign = "center"; rg.textBaseline = "middle"; rg.fillText($("pFocus").textContent, 0, W * 0.15);
     rg.restore();
   };
   requestAnimationFrame(draw);
@@ -775,7 +797,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   loadState();
   if (window.claude && claude.use) {
     claude.use("sample").then((s) => { app.sample = s; if (!s) { $("line").textContent = T("Apri questa pagina in Claude per parlare con me.", "Open this page in Claude to talk with me."); } });
-    claude.use("dictation").then((d) => { app.dict = d; if (d) wireDictation(d); else $("hint").textContent = T("qui niente microfono: scrivimi, ti rispondo a voce", "no microphone here: type and I'll answer aloud"); });
+    claude.use("dictation").then((d) => { app.dict = d; if (d) wireDictation(d); else $("hint").textContent = T("microfono non disponibile · input testuale, risposta vocale", "no microphone · text in, voice out"); });
     claude.use("tts").then((t) => { app.tts = t; });
   } else {
     $("line").textContent = "Apri questa pagina in Claude per parlare con me.";
