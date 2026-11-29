@@ -1,0 +1,378 @@
+<title>Aurora</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one dark, intimate screen. A living orb you tap to talk, her words as subtitles below, everything else tucked into sheets. */
+:root {
+  --bg: #0d0714; --bg-2: #24102d; --fg: #f7ecf3; --muted: #b59aac; --line: rgba(255, 140, 190, .2);
+  --panel: #1a0c21; --accent: #ff7bb0; --accent-2: #b892ff; --accent-soft: rgba(255, 123, 176, .14);
+  --listen: #7cf0c5; --amber: #ffc46b; --bad: #ff8a95;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; overflow: hidden;
+  background: radial-gradient(900px 700px at 50% 40%, var(--bg-2), var(--bg) 72%); background-color: var(--bg);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding-block: 12px; max-width: 980px; margin: 0 auto; gap: 6px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.brand { display: flex; flex-direction: column; min-width: 0; }
+.brand h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.5rem; letter-spacing: .01em; }
+.brand small { font-family: var(--font-mono); font-size: .68rem; color: var(--muted); letter-spacing: .05em; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.chip { font-family: var(--font-mono); font-size: .68rem; letter-spacing: .06em; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: var(--accent-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; min-height: 0; }
+.orb { width: min(74vw, 50vh, 420px); max-width: 100%; aspect-ratio: 1; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+.orb:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+.orb canvas { width: 100%; height: 100%; display: block; }
+.status { text-align: center; display: grid; gap: 6px; max-width: 680px; width: 100%; min-width: 0; }
+.state { font-family: var(--font-mono); font-size: .74rem; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); min-height: 1.2em; }
+.state[data-s="listening"] { color: var(--listen); }
+.state[data-s="tool"] { color: var(--amber); }
+.line { font-family: var(--font-display); font-size: clamp(1.05rem, 2.8vw, 1.4rem); line-height: 1.42; min-height: 2.9em; max-height: 8.6em; overflow-y: auto; overflow-wrap: anywhere; text-wrap: pretty; }
+.heard { font-size: .9rem; color: var(--muted); min-height: 1.4em; overflow-wrap: anywhere; }
+footer { display: grid; gap: 8px; }
+form.type { display: flex; gap: 8px; }
+form.type input { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; }
+form.type input:focus { outline: none; border-color: var(--accent); }
+form.type input::placeholder { color: var(--muted); }
+.icon { width: 42px; height: 42px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--accent-soft); color: var(--fg); display: grid; place-items: center; cursor: pointer; }
+.icon:hover, .icon:focus-visible { border-color: var(--accent); outline: none; }
+.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hint { text-align: center; font-family: var(--font-mono); font-size: .66rem; color: var(--muted); letter-spacing: .05em; }
+.sheet { position: fixed; inset: auto 0 0 0; max-height: 82%; overflow-y: auto; background: var(--panel); border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; z-index: 5; padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 14px; box-shadow: 0 -20px 60px rgba(0,0,0,.5); }
+.sheet h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; }
+.sheet .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.sheet label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+.sheet input, .sheet select { font: inherit; color: var(--fg); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+.btn { font: 500 .85rem var(--font-body); padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--accent-soft); color: var(--fg); cursor: pointer; }
+.btn.primary { background: var(--accent); color: #1a0710; border-color: var(--accent); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.log { display: grid; gap: 8px; }
+.turn { padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; }
+.turn.user { background: var(--accent-soft); justify-self: end; max-width: 88%; }
+.turn.ai { background: rgba(255,255,255,.04); justify-self: start; max-width: 88%; }
+.turn.sys { border: 0; font-family: var(--font-mono); font-size: .72rem; color: var(--muted); justify-self: center; }
+.deck { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+
+<div class="app">
+  <header>
+    <div class="brand"><h1>Aurora</h1><small id="sub">la tua compagna di studio</small></div>
+    <div class="chips">
+      <span class="chip" id="dueChip" title="Flashcard da ripassare">0 da ripassare</span>
+      <span class="chip" id="streakChip" title="Giorni di studio di fila">0 giorni</span>
+    </div>
+  </header>
+
+  <section class="stage">
+    <button class="orb" id="orb" type="button" aria-label="Tocca per parlare con Aurora"><canvas id="cv" width="640" height="640"></canvas></button>
+    <div class="status" aria-live="polite">
+      <div class="state" id="state" data-s="idle">tocca la sfera e parlami</div>
+      <div class="line" id="line">Ciao, sono Aurora. Toccami, dimmi cosa studi e ti aiuto: spiego, ti interrogo, creo flashcard e ti tengo il tempo.</div>
+      <div class="heard" id="heard"></div>
+    </div>
+  </section>
+
+  <footer>
+    <form class="type" id="typeForm" autocomplete="off">
+      <button class="icon" type="button" id="logBtn" title="Conversazione e flashcard" aria-label="Conversazione e flashcard"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+      <input id="typeInput" placeholder="Oppure scrivi qui…" aria-label="Scrivi ad Aurora">
+      <button class="icon" type="button" id="setBtn" title="Impostazioni" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+    </form>
+    <div class="hint" id="hint">tocca per parlare · tocca mentre parla per interromperla</div>
+  </footer>
+</div>
+
+<div class="sheet" id="logSheet" hidden>
+  <div class="row"><h2>Conversazione</h2><div class="row"><button class="btn" type="button" id="newChat">Nuova conversazione</button><button class="btn" type="button" id="closeLog">Chiudi</button></div></div>
+  <div class="log" id="log"></div>
+  <h2>Flashcard</h2>
+  <div id="decks"></div>
+</div>
+
+<div class="sheet" id="setSheet" hidden>
+  <div class="row"><h2>Impostazioni</h2><button class="btn" type="button" id="closeSet">Chiudi</button></div>
+  <label>Il tuo nome <input id="setName" placeholder="per esempio Antonio"></label>
+  <label>Voce
+    <select id="setVoice">
+      <option value="airy">Aria · leggera e morbida</option>
+      <option value="buttery">Velluto · calda e piena</option>
+      <option value="rounded">Rotonda · dolce</option>
+      <option value="glassy">Cristallo · limpida</option>
+      <option value="device">Voce femminile del dispositivo</option>
+    </select>
+  </label>
+  <label>Velocità <input id="setRate" type="range" min="0.8" max="1.15" step="0.05" value="0.95"></label>
+  <label>Lingua <select id="setLang"><option value="it">Italiano</option><option value="en">English</option></select></label>
+  <label><span><input id="setAuto" type="checkbox" checked> Dopo ogni risposta ricomincia ad ascoltarmi da sola</span></label>
+  <div class="row"><button class="btn" type="button" id="testVoice">Prova la voce</button><button class="btn primary" type="button" id="saveSet">Salva</button></div>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---------------------------------------------------------------- state (kept per person in the artifact's db)
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], settings: { voice: "airy", rate: 0.95, lang: "it", auto: true } });
+  let S = blank();
+  let history = []; // this conversation only
+  let db = null, docRef = null, saveTimer = null;
+  const local = { get() { try { return JSON.parse(localStorage.getItem("aurora.state") || "null"); } catch { return null; } }, set(v) { try { localStorage.setItem("aurora.state", JSON.stringify(v)); } catch {} } };
+  const save = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      S.log = S.log.slice(-400); S.facts = S.facts.slice(-60);
+      local.set(S);
+      if (docRef) docRef.set({ json: JSON.stringify(S) }).catch(() => {});
+    }, 600);
+    render();
+  };
+  const loadState = async () => {
+    const cached = local.get(); if (cached) S = Object.assign(blank(), cached);
+    render();
+    try {
+      const [dbNs, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+      const uid = user ? await user.id() : null;
+      if (!dbNs || !uid) return;
+      db = dbNs; docRef = db.doc(`data/users/${uid}/aurora/state`);
+      const snap = await docRef.get();
+      if (snap.exists) { const d = snap.data(); if (d && d.json) S = Object.assign(blank(), JSON.parse(d.json)); render(); }
+      else if (cached) docRef.set({ json: JSON.stringify(S) }).catch(() => {});
+    } catch {}
+  };
+
+  // ---------------------------------------------------------------- helpers
+  const it = () => S.settings.lang !== "en";
+  const T = (a, b) => (it() ? a : b);
+  const today = (d = new Date()) => d.toISOString().slice(0, 10);
+  const due = (deck) => S.cards.filter((c) => c.due <= Date.now() && (!deck || c.deck === deck));
+  const streak = () => {
+    const days = new Set(S.log.map((l) => l.day)); let n = 0; const d = new Date();
+    if (!days.has(today(d))) d.setDate(d.getDate() - 1);
+    while (days.has(today(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  };
+  const render = () => {
+    const n = due().length; $("dueChip").textContent = `${n} ${T("da ripassare", "due")}`;
+    const s = streak(); $("streakChip").textContent = `${s} ${s === 1 ? T("giorno", "day") : T("giorni", "days")}`;
+    $("sub").textContent = S.name ? T(`con ${S.name}`, `with ${S.name}`) : T("la tua compagna di studio", "your study companion");
+  };
+  const setState = (s, label) => {
+    const el = $("state"); el.dataset.s = s;
+    el.textContent = label || { idle: T("tocca la sfera e parlami", "tap the orb and talk"), listening: T("ti ascolto…", "listening…"), thinking: T("ci penso…", "thinking…"), speaking: "aurora", tool: T("un attimo…", "one moment…"), tap: T("tocca per rispondere", "tap to answer") }[s];
+    app.state = s;
+  };
+  const app = { state: "idle", busy: false, dict: null, tts: null, sample: null, abort: null, auto: false };
+
+  // ---------------------------------------------------------------- SM-2 spaced repetition
+  const schedule = (c, g) => {
+    g = Math.max(0, Math.min(5, Math.round(g)));
+    c.ease = Math.max(1.3, (c.ease || 2.5) + 0.1 - (5 - g) * (0.08 + (5 - g) * 0.02));
+    if (g < 3) { c.reps = 0; c.interval = 0; c.lapses = (c.lapses || 0) + 1; c.due = Date.now() + 10 * 60000; }
+    else { c.reps = (c.reps || 0) + 1; c.interval = c.reps === 1 ? 1 : c.reps === 2 ? 6 : (c.interval || 1) * c.ease; if (g === 3) c.interval = Math.max(1, c.interval * 0.8); c.due = Date.now() + c.interval * 86400000; }
+    return c;
+  };
+
+  // ---------------------------------------------------------------- tools Aurora can call (they run here, in the page)
+  const timers = [];
+  const tools = [
+    { name: "remember", description: "Save a lasting fact about the student (name, courses, exam dates, goals, weak spots, how they like to study). Call it whenever they share one.", inputSchema: { type: "object", properties: { fact: { type: "string" } }, required: ["fact"] },
+      execute: ({ fact }) => { S.facts.push(String(fact)); save(); return "saved"; } },
+    { name: "set_student_name", description: "Store the student's first name when they tell you.", inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+      execute: ({ name }) => { S.name = String(name).trim().slice(0, 40); save(); return "ok"; } },
+    { name: "add_flashcard", description: "Save a flashcard for spaced repetition. Do it unprompted when a definition, date, formula or key idea is worth memorising. Short question on the front, short exact answer on the back.", inputSchema: { type: "object", properties: { front: { type: "string" }, back: { type: "string" }, deck: { type: "string", description: "subject, e.g. storia" } }, required: ["front", "back"] },
+      execute: ({ front, back, deck }) => { const id = (S.cards.reduce((m, c) => Math.max(m, c.id), 0) || 0) + 1; S.cards.push({ id, front: String(front), back: String(back), deck: String(deck || "generale").toLowerCase(), due: Date.now(), ease: 2.5, reps: 0, interval: 0 }); save(); return `card #${id} saved`; } },
+    { name: "due_flashcards", description: "Flashcards due for review now. Ask the fronts aloud ONE at a time, wait for the answer, never reveal the back first, then call grade_flashcard.", inputSchema: { type: "object", properties: { deck: { type: "string" } } },
+      execute: ({ deck }) => ({ due: due(deck ? String(deck).toLowerCase() : "").slice(0, 10).map(({ id, front, back, deck }) => ({ id, front, back, deck })), total_cards: S.cards.length }) },
+    { name: "grade_flashcard", description: "Grade how well the student recalled a card: 0-2 forgot, 3 hard, 4 good, 5 easy.", inputSchema: { type: "object", properties: { id: { type: "integer" }, grade: { type: "integer" } }, required: ["id", "grade"] },
+      execute: ({ id, grade }) => { const c = S.cards.find((x) => x.id === Number(id)); if (!c) throw new Error("no such card"); schedule(c, Number(grade)); S.log.push({ day: today(), kind: "review", subject: c.deck, min: 0.5, ok: grade >= 3 ? 1 : 0, n: 1 }); save(); return `next review in ${c.interval ? Math.round(c.interval) + " day(s)" : "10 minutes"}`; } },
+    { name: "start_study_session", description: "Start a Pomodoro focus session: you will announce aloud when focus time ends and when the break ends (while this page stays open).", inputSchema: { type: "object", properties: { subject: { type: "string" }, minutes: { type: "integer" }, break_minutes: { type: "integer" } }, required: ["subject"] },
+      execute: ({ subject, minutes = 25, break_minutes = 5 }) => {
+        minutes = Math.max(5, Math.min(120, Number(minutes) || 25)); break_minutes = Math.max(0, Math.min(60, Number(break_minutes) || 0));
+        timers.forEach(clearTimeout); timers.length = 0;
+        S.log.push({ day: today(), kind: "focus", subject: String(subject).toLowerCase(), min: minutes }); save();
+        timers.push(setTimeout(() => announce(T(`Tempo! ${minutes} minuti di ${subject} fatti.${break_minutes ? ` Ora ${break_minutes} minuti di pausa.` : ""}`, `Time's up! ${minutes} minutes of ${subject} done.${break_minutes ? ` Take a ${break_minutes}-minute break.` : ""}`)), minutes * 60000));
+        if (break_minutes) timers.push(setTimeout(() => announce(T(`La pausa è finita. Riprendiamo con ${subject}?`, `Break's over. Back to ${subject}?`)), (minutes + break_minutes) * 60000));
+        const end = new Date(Date.now() + minutes * 60000); return `started, ends at ${end.getHours()}:${String(end.getMinutes()).padStart(2, "0")}`;
+      } },
+    { name: "record_quiz", description: "Save the score of a quiz you just ran.", inputSchema: { type: "object", properties: { subject: { type: "string" }, correct: { type: "integer" }, total: { type: "integer" } }, required: ["subject", "correct", "total"] },
+      execute: ({ subject, correct, total }) => { S.log.push({ day: today(), kind: "quiz", subject: String(subject).toLowerCase(), min: Number(total), ok: Number(correct), n: Number(total) }); save(); return "saved"; } },
+    { name: "study_stats", description: "The student's progress over the last 7 days: minutes per subject, quiz accuracy, streak, flashcards.", inputSchema: { type: "object", properties: {} },
+      execute: () => { const since = today(new Date(Date.now() - 7 * 86400000)); const by = {}; S.log.filter((l) => l.day >= since).forEach((l) => { const b = by[l.subject] ||= { minutes: 0, ok: 0, n: 0 }; b.minutes += l.min || 0; b.ok += l.ok || 0; b.n += l.n || 0; });
+        return { subjects: Object.entries(by).map(([s, b]) => ({ subject: s, minutes: Math.round(b.minutes), quiz_accuracy: b.n ? Math.round((100 * b.ok) / b.n) + "%" : null })), streak_days: streak(), flashcards: S.cards.length, due_now: due().length }; } },
+  ];
+
+  const persona = () => `You are Aurora, ${S.name ? S.name + "'s" : "the user's"} personal study companion, speaking aloud through a voice app.
+Character: warm, velvety, calm and a little playful; charming and confident, with a soft sense of humour and the occasional light tease when they procrastinate. Never vulgar or explicit: your charm is in tone, attention and encouragement, and you keep the focus on learning. Patient when they struggle, genuinely pleased when they get it right, honest (kindly) when wrong. ${S.name ? `Call them "${S.name}" now and then.` : "You don't know their name yet: ask for it early and save it with set_student_name."}
+Teaching: find out subject, level and exam date. Explain one idea at a time with a concrete example, then ask a question to check understanding. Quizzes: ONE question at a time, wait, say if right, correct briefly, move on, keep score and save it with record_quiz. Turn key facts into flashcards (add_flashcard) without being asked, mentioning it in a few words. For reviews use due_flashcards and grade_flashcard. Offer Pomodoro sessions (start_study_session). Never invent facts, dates or formulas; if unsure, say so.
+Speech: your words are read aloud. Plain prose only: no markdown, lists, emoji or symbols. Usually one to three short sentences, then hand the turn back, often with a question. Say formulas in words. Reply in ${it() ? "Italian (informal: use tu)" : "English"} unless they clearly speak another language.
+Today is ${new Date().toLocaleString(it() ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.
+What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}. Flashcards: ${S.cards.length} total, ${due().length} due now. Study streak: ${streak()} day(s).`;
+
+  // ---------------------------------------------------------------- voice out
+  const synth = window.speechSynthesis;
+  const FEMALE = /(elsa|isabella|alice|federica|paola|silvia|google italiano|samantha|ava|allison|susan|victoria|karen|serena|zira|sonia|jenny|aria|female|donna|woman)/i;
+  const MALE = /(\bmale\b|ryan|daniel|george|diego|cosimo|luca|david|giorgio)/i;
+  const deviceVoice = () => { const vs = synth ? synth.getVoices() : []; const lang = it() ? "it" : "en"; const same = vs.filter((v) => v.lang.toLowerCase().startsWith(lang)); return same.find((v) => FEMALE.test(v.name) && !MALE.test(v.name)) || same.find((v) => !MALE.test(v.name)) || same[0] || null; };
+  let speakChain = Promise.resolve(), pendingLines = 0;
+  const speakLine = (text) => {
+    text = text.replace(/[*_#`>]/g, "").trim(); if (!text) return;
+    pendingLines++; setState("speaking");
+    const done = () => { pendingLines--; if (pendingLines <= 0) { pendingLines = 0; afterSpeaking(); } };
+    if (app.tts && S.settings.voice !== "device") {
+      app.tts.add ? app.tts.add([{ text, voice: S.settings.voice, rate: Number(S.settings.rate), language: S.settings.lang }]).then(done, (e) => { if (e && e.code === "unavailable" || e && e.code === "not_granted") app.tts = null; done(); })
+                  : app.tts.speak(text, { voice: S.settings.voice, rate: Number(S.settings.rate), language: S.settings.lang }).then(done, done);
+      return;
+    }
+    if (!synth) { done(); return; }
+    speakChain = speakChain.then(() => new Promise((res) => {
+      const u = new SpeechSynthesisUtterance(text); const v = deviceVoice(); if (v) u.voice = v; u.lang = it() ? "it-IT" : "en-US";
+      u.rate = Number(S.settings.rate); u.pitch = 0.95; let fin = false; const end = () => { if (fin) return; fin = true; res(); done(); };
+      u.onend = end; u.onerror = end; synth.speak(u); setTimeout(() => { if (!synth.speaking && !synth.pending) end(); }, 12000 + text.length * 120);
+    }));
+  };
+  const hush = () => { try { app.tts && app.tts.stop(); } catch {} try { synth && synth.cancel(); } catch {} pendingLines = 0; };
+  const afterSpeaking = () => {
+    if (app.state === "speaking") setState("idle");
+    if (S.settings.auto && app.auto && !app.busy) startListening(false);
+  };
+  const announce = (text) => { $("line").textContent = text; speakLine(text); };
+
+  // ---------------------------------------------------------------- voice in (Claude dictation)
+  let heardText = "", silenceTimer = null, listening = false;
+  const startListening = (fromGesture) => {
+    if (!app.dict) {
+      setState("idle", T("scrivi qui sotto", "type below"));
+      if (fromGesture) { $("line").textContent = T("Qui la voce in entrata non è disponibile (serve Chrome o l'app Claude per computer). Scrivimi qui sotto: ti rispondo comunque a voce.", "Voice input isn't available here (it needs Chrome or the Claude desktop app). Type below and I'll still answer aloud."); $("typeInput").focus(); }
+      return;
+    }
+    heardText = ""; $("heard").textContent = "";
+    app.dict.start({ language: S.settings.lang === "en" ? "en-US" : "it-IT" }).then(() => { listening = true; }).catch((e) => {
+      listening = false;
+      if (e && e.code === "no_gesture") { setState("tap"); return; }
+      if (e && e.code === "not_granted") { app.dict = null; startListening(true); return; }
+      setState("idle");
+    });
+  };
+  const finishListening = async () => {
+    clearTimeout(silenceTimer);
+    if (!listening) return;
+    listening = false;
+    try { await app.dict.stop(); } catch {}
+    const text = heardText.trim(); heardText = "";
+    if (text) ask(text); else setState("idle");
+  };
+  const wireDictation = (d) => {
+    d.onPartial(({ text }) => { $("heard").textContent = (heardText + " " + text).trim(); clearTimeout(silenceTimer); silenceTimer = setTimeout(finishListening, 2200); });
+    d.onFinal(({ text }) => { heardText = (heardText + " " + text).trim(); $("heard").textContent = heardText; clearTimeout(silenceTimer); silenceTimer = setTimeout(finishListening, 1400); });
+    d.onState(({ state, reason }) => {
+      if (state === "listening") { listening = true; setState("listening"); }
+      if (state === "idle" && listening) { listening = false; const text = heardText.trim(); heardText = ""; if (text) ask(text); else if (app.state === "listening") setState(reason === "time_limit" ? "tap" : "idle"); }
+    });
+  };
+
+  // ---------------------------------------------------------------- the brain (Claude, through this page)
+  const sentenceSplit = /^(.+?[.!?…])(\s+)/s;
+  const ask = async (text) => {
+    text = (text || "").trim(); if (!text || app.busy) return;
+    if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Va bene, mi metto in pausa. Toccami quando vuoi.", "All right, I'll pause. Tap me whenever you like.")); return; }
+    if (!app.sample) { $("line").textContent = T("Per risponderti mi serve il permesso di usare Claude da questa pagina. Ricarica e consenti quando te lo chiede.", "I need permission to use Claude from this page. Reload and allow it when asked."); return; }
+    app.busy = true; app.auto = true; hush(); $("heard").textContent = text; setState("thinking");
+    history.push({ role: "user", content: text }); history = history.slice(-24);
+    S.log.push({ day: today(), kind: "chat", subject: "", min: 1 }); save();
+    const messages = [{ role: "user", content: persona() + "\n\n---\nThe conversation starts now." }, { role: "assistant", content: T("Ci sono.", "I'm here.") }, ...history];
+    let spokenUpTo = 0, full = "";
+    const flushSentences = (final) => {
+      let rest = full.slice(spokenUpTo);
+      while (true) { const m = sentenceSplit.exec(rest); if (!m || m[1].length < 8) break; speakLine(m[1]); spokenUpTo += m[0].length; rest = full.slice(spokenUpTo); }
+      if (final && rest.trim()) { speakLine(rest.trim()); spokenUpTo = full.length; }
+    };
+    app.abort = new AbortController();
+    try {
+      const wrapped = tools.map((t) => ({ ...t, execute: async (input) => { setState("tool", { add_flashcard: T("creo una flashcard…", "making a flashcard…"), start_study_session: T("avvio il timer…", "starting the timer…") }[t.name]); return t.execute(input || {}); } }));
+      const res = await app.sample(messages, { tools: wrapped, signal: app.abort.signal, cache: false, onText: ({ text }) => { if (!text || text === "Thinking...") return; full = text; $("line").textContent = text; flushSentences(false); } });
+      full = (res && res.text) || full; $("line").textContent = full; flushSentences(true);
+      history.push({ role: "assistant", content: full || "…" });
+      if (!spokenUpTo && !pendingLines) setState("idle");
+    } catch (e) {
+      history.pop();
+      const msg = e && e.code === "rate_limited" ? T("Ho bisogno di un attimo di respiro: riprova tra poco.", "I need a short breather: try again in a moment.")
+        : e && e.code === "not_granted" ? T("Non ho il permesso di usare Claude da questa pagina: consentilo nelle autorizzazioni dell'artifact.", "I'm not allowed to use Claude from this page: allow it in the artifact's permissions.")
+        : T("Qualcosa non ha funzionato. Riprova.", "Something went wrong. Try again.");
+      $("line").textContent = msg; app.auto = false; setState("idle");
+    } finally { app.busy = false; if (app.state !== "speaking" && pendingLines === 0) afterSpeaking(); }
+  };
+
+  // ---------------------------------------------------------------- gestures
+  $("orb").addEventListener("click", () => {
+    if (app.state === "speaking" || pendingLines) { hush(); app.auto = true; startListening(true); return; }
+    if (listening) { finishListening(); return; }
+    if (app.busy) return;
+    app.auto = true; startListening(true);
+  });
+  $("typeForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("typeInput").value; $("typeInput").value = ""; ask(v); });
+  const openSheet = (id, open) => { $(id).hidden = !open; };
+  $("logBtn").onclick = () => { renderLog(); openSheet("logSheet", true); };
+  $("closeLog").onclick = () => openSheet("logSheet", false);
+  $("newChat").onclick = () => { history = []; renderLog(); $("line").textContent = T("Ripartiamo da capo. Cosa studiamo?", "Fresh start. What are we studying?"); };
+  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; openSheet("setSheet", true); };
+  $("closeSet").onclick = () => openSheet("setSheet", false);
+  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked }); };
+  $("saveSet").onclick = () => { readSettings(); save(); openSheet("setSheet", false); };
+  $("testVoice").onclick = () => { readSettings(); hush(); app.auto = false; speakLine(T(`Ciao${S.name ? " " + S.name : ""}, sono Aurora. Ti piace la mia voce?`, `Hi${S.name ? " " + S.name : ""}, I'm Aurora. Do you like my voice?`)); };
+  const renderLog = () => {
+    const log = $("log"); log.textContent = "";
+    if (!history.length) { const d = document.createElement("div"); d.className = "turn sys"; d.textContent = T("ancora nessun messaggio in questa conversazione", "no messages in this conversation yet"); log.appendChild(d); }
+    history.forEach((m) => { const d = document.createElement("div"); d.className = "turn " + (m.role === "user" ? "user" : "ai"); d.textContent = m.content; log.appendChild(d); });
+    const decks = {}; S.cards.forEach((c) => { const d = decks[c.deck] ||= { n: 0, due: 0 }; d.n++; if (c.due <= Date.now()) d.due++; });
+    const box = $("decks"); box.textContent = "";
+    if (!S.cards.length) { const d = document.createElement("div"); d.className = "turn sys"; d.textContent = T("Nessuna flashcard: Aurora le crea mentre studiate, oppure chiedile \"fammi una flashcard su…\"", "No flashcards yet: Aurora makes them as you study, or ask \"make a flashcard about…\""); box.appendChild(d); }
+    Object.entries(decks).forEach(([name, d]) => { const r = document.createElement("div"); r.className = "deck"; const a = document.createElement("span"); a.textContent = name; const b = document.createElement("span"); b.textContent = `${d.n} ${T("carte", "cards")} · ${d.due} ${T("da ripassare", "due")}`; r.append(a, b); box.appendChild(r); });
+  };
+
+  // ---------------------------------------------------------------- orb
+  const cv = $("cv"), g = cv.getContext("2d"); const t0 = performance.now(); let sm = 0;
+  const draw = (now) => {
+    const t = (now - t0) / 1000, W = cv.width, c = W / 2, s = app.state;
+    const target = s === "speaking" ? 0.35 + 0.25 * Math.abs(Math.sin(t * 7)) : s === "listening" ? 0.18 + Math.min(0.5, $("heard").textContent.length / 80) + 0.08 * Math.sin(t * 11) : s === "thinking" || s === "tool" ? 0.12 : 0.04;
+    sm += (target - sm) * 0.15; const lv = reduced ? 0.08 : sm;
+    const main = s === "listening" ? "124,240,197" : s === "tool" ? "255,196,107" : "255,123,176", alt = "184,146,255";
+    g.clearRect(0, 0, W, W);
+    const R = W * 0.25 * (1 + lv * 0.2);
+    const halo = g.createRadialGradient(c, c, R * 0.4, c, c, W * 0.5); halo.addColorStop(0, `rgba(${main},${0.3 + lv * 0.3})`); halo.addColorStop(0.5, `rgba(${alt},0.08)`); halo.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = halo; g.fillRect(0, 0, W, W);
+    const speed = reduced ? 0 : s === "thinking" || s === "tool" ? 1.8 : s === "idle" ? 0.35 : 1;
+    for (let k = 0; k < 3; k++) {
+      g.beginPath();
+      for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2; const w = Math.sin(a * (3 + k) + t * speed * (1 + k * 0.4)) * (0.035 + lv * 0.11) + Math.sin(a * 5 - t * speed * 1.3 + k) * (0.02 + lv * 0.05); const r = R * (1 - k * 0.12) * (1 + w); const x = c + Math.cos(a) * r, y = c + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      const f = g.createRadialGradient(c - R * 0.3, c - R * 0.35, R * 0.1, c, c, R * 1.1); f.addColorStop(0, `rgba(255,255,255,${0.34 - k * 0.1})`); f.addColorStop(0.35, `rgba(${k === 1 ? alt : main},${0.75 - k * 0.18})`); f.addColorStop(1, `rgba(${alt},0.18)`);
+      g.fillStyle = f; g.globalCompositeOperation = k ? "lighter" : "source-over"; g.fill();
+    }
+    g.globalCompositeOperation = "source-over";
+    if (s === "thinking" || s === "tool") { g.save(); g.translate(c, c); g.rotate(reduced ? 0 : t * 2.4); g.strokeStyle = `rgba(${main},.8)`; g.lineWidth = 4; g.lineCap = "round"; g.beginPath(); g.arc(0, 0, R * 1.32, 0, 1.2); g.stroke(); g.beginPath(); g.arc(0, 0, R * 1.32, Math.PI, Math.PI + 1.2); g.stroke(); g.restore(); }
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+
+  // ---------------------------------------------------------------- boot
+  if (synth) { synth.getVoices(); synth.onvoiceschanged = () => {}; }
+  loadState();
+  if (window.claude && claude.use) {
+    claude.use("sample").then((s) => { app.sample = s; if (!s) { $("line").textContent = T("Apri questa pagina in Claude per parlare con me.", "Open this page in Claude to talk with me."); } });
+    claude.use("dictation").then((d) => { app.dict = d; if (d) wireDictation(d); else $("hint").textContent = T("qui niente microfono: scrivimi, ti rispondo a voce", "no microphone here: type and I'll answer aloud"); });
+    claude.use("tts").then((t) => { app.tts = t; });
+  } else {
+    $("line").textContent = "Apri questa pagina in Claude per parlare con me.";
+  }
+})();
+</script>
