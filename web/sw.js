@@ -1,7 +1,7 @@
 // Keeps Aurora's app shell available offline. Network first, so every new version reaches the device on the
 // next open; the libraries (Three.js, Mermaid, math.js, fonts) and the brain's API go straight to the network.
-const CACHE = "aurora-app-v3";
-const SHELL = ["./", "./index.html", "./aurora-shim.js", "./manifest.webmanifest", "./aurora-192.png", "./aurora-512.png", "./aurora-maskable-512.png", "./apple-touch-icon.png"];
+const CACHE = "aurora-app-v4";
+const SHELL = ["./", "./index.html", "./aurora-shim.js", "./manifest.json", "./aurora-192.png", "./aurora-512.png", "./aurora-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {
