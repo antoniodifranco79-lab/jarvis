@@ -8,6 +8,20 @@
 
 **Italiano** · [English](#english)
 
+## Aurora come app sul tablet (senza terminale)
+
+La cartella `web/` è Aurora come **app installabile**: icona sulla schermata Home, schermo intero, funziona anche offline (il cervello naturalmente richiede internet).
+
+1. Apri **https://antoniodifranco79-lab.github.io/jarvis/** sul tablet.
+2. **Android (Chrome):** menu ⋮ → *Installa app*. **iPad (Safari):** pulsante Condividi → *Aggiungi alla schermata Home*.
+3. Alla prima domanda Aurora chiede il **cervello**:
+   - **Google Gemini, gratis:** su [aistudio.google.com/apikey](https://aistudio.google.com/apikey) accedi con Google, *Create API key*, incolla la chiave. Resta solo sul tablet.
+   - **Claude:** la tua chiave Anthropic (a pagamento, il più forte).
+
+Voce in entrata dal riconoscimento vocale del browser, voce in uscita dalle voci del tablet, dati salvati sul tablet. Tutte le funzioni dell'Aurora dentro Claude: lavagna 3D, mappe concettuali, quiz, flashcard, esami, punti deboli, libreria di funzioni.
+
+Per aggiornarla: `web/aurora-claude.html` è l'unica sorgente (è anche la versione che gira dentro Claude); `python scripts/build_web_app.py` rigenera `web/index.html`.
+
 ## Aurora: l'assistente di studio (predefinita)
 
 Aurora è il personaggio predefinito: una tutor personale con una voce femminile calda, morbida e un po' più bassa del normale (`it-IT-IsabellaNeural` in italiano, `en-US-AvaNeural` in inglese, leggermente rallentate), affascinante ma sempre concentrata sullo studio.

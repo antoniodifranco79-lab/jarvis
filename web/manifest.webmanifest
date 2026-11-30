@@ -1,16 +1,20 @@
 {
-  "name": "Aurora",
+  "name": "Aurora · sistema di studio",
   "short_name": "Aurora",
-  "description": "La tua compagna di studio, a voce",
+  "description": "Sistema di studio a voce: spiega, interroga, disegna schemi e mappe 3D, crea flashcard e piani verso l'esame.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "any",
-  "background_color": "#0d0714",
-  "theme_color": "#0d0714",
+  "background_color": "#060708",
+  "theme_color": "#060708",
   "lang": "it",
+  "categories": ["education", "productivity"],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "aurora-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "aurora-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "aurora-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

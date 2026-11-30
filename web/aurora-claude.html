@@ -172,6 +172,22 @@ body.g3d .orb canvas { opacity: 0; }
 .board.fly { animation: fly .75s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 60%; }
 @keyframes fly { from { opacity: 0; transform: perspective(1200px) translateZ(-700px) rotateX(22deg) rotateY(-18deg); } 60% { opacity: 1; } to { opacity: 1; transform: perspective(1200px) translateZ(0) rotateX(0) rotateY(0); } }
 .orb { transition: width .7s cubic-bezier(.2,.8,.2,1); }
+/* quick replies, typeset maths, welcome form, progress meters */
+.replies { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; min-width: 0; }
+.reply { font: 400 .86rem var(--font-body); color: var(--fg-2); background: rgba(238,241,243,.03); border: 1px solid var(--line); padding: 7px 12px; min-height: 34px; cursor: pointer; border-radius: 0; max-width: 100%; overflow-wrap: anywhere; }
+.reply:hover, .reply:focus-visible { border-color: var(--red-dim); color: var(--fg); outline: none; box-shadow: inset 2px 0 0 var(--red); }
+.board-body mjx-container { color: inherit; }
+.board-body mjx-container:not([display="true"]) svg { display: inline; margin: 0; }
+.board-body .note { font-family: var(--font-mono); font-size: .62rem; letter-spacing: .08em; line-height: 1.5; color: var(--muted); }
+.board-body mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+.board-body .form { display: grid; gap: 12px; max-width: 560px; }
+.board-body .form p { margin: 0; color: var(--fg-2); }
+.board-body .form label { display: grid; gap: 5px; font-family: var(--font-mono); font-size: .62rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.board-body .form input, .board-body .form select { font: 400 1rem var(--font-body); letter-spacing: 0; text-transform: none; color: var(--fg); background: rgba(238,241,243,.04); border: 1px solid var(--line); border-radius: 0; padding: 9px 10px; color-scheme: dark; }
+.board-body .form input:focus, .board-body .form select:focus { outline: none; border-color: var(--line-strong); }
+.board-body .empty { color: var(--muted); font-size: .92rem; }
+.meter { display: inline-block; width: 64px; height: 3px; background: rgba(238,241,243,.1); vertical-align: middle; margin-left: 8px; }
+.meter i { display: block; height: 100%; background: var(--red); }
 @media (max-width: 900px) {
   .main { grid-template-columns: minmax(0, 1fr); }
   .panel { display: none; }
@@ -193,7 +209,8 @@ body.g3d .orb canvas { opacity: 0; }
   <span style="animation-delay:.2s">[ ok ] collegamento claude · livello massimo</span>
   <span style="animation-delay:.35s">[ ok ] archivio di studio · flashcard · materiali</span>
   <span style="animation-delay:.5s">[ ok ] canale vocale · visione · lavagna</span>
-  <span style="animation-delay:.7s">[ -- ] in attesa di istruzioni</span>
+  <span style="animation-delay:.6s">[ ok ] memoria conversazione · progressi · formule</span>
+  <span style="animation-delay:.75s">[ -- ] in attesa di istruzioni</span>
 </div>
 
 <div class="app">
@@ -230,6 +247,8 @@ body.g3d .orb canvas { opacity: 0; }
           <button class="btn" type="button" id="bPrev" aria-label="Precedente">‹</button>
           <button class="btn" type="button" id="bNext" aria-label="Successivo">›</button>
           <button class="btn" type="button" id="b3d" hidden title="Passa da schema 3D a 2D">2D</button>
+          <button class="btn" type="button" id="bQuiz" hidden title="Quiz su quello che c'è sulla lavagna">Verificami</button>
+          <button class="btn" type="button" id="bCards" hidden title="Flashcard da quello che c'è sulla lavagna">Flashcard</button>
         <button class="btn" type="button" id="bSave">Salva</button>
           <button class="btn" type="button" id="bClose">Chiudi</button></div></div>
         <div class="board-body" id="bBody"></div>
@@ -239,6 +258,7 @@ body.g3d .orb canvas { opacity: 0; }
         <div class="state" id="state" data-s="idle">in attesa</div>
         <div class="line" id="line">Aurora operativa. Indicami materia, argomento e scadenza: preparo spiegazione, schema, verifica e piano di ripasso.</div>
         <div class="heard" id="heard"></div>
+        <div class="replies" id="replies" aria-label="Risposte rapide"></div>
       </div>
     </section>
 
@@ -274,7 +294,7 @@ body.g3d .orb canvas { opacity: 0; }
   <div class="log" id="log"></div>
   <h2>Flashcard</h2>
   <div id="decks"></div>
-  <div class="row"><button class="btn" type="button" id="reviewBtn">Ripassa le flashcard</button><button class="btn" type="button" id="ankiBtn">Esporta per Anki</button><button class="btn" type="button" id="journalBtn">Esporta il diario</button></div>
+  <div class="row"><button class="btn primary" type="button" id="progBtn">Progressi</button><button class="btn" type="button" id="reviewBtn">Ripassa le flashcard</button><button class="btn" type="button" id="ankiBtn">Esporta per Anki</button><button class="btn" type="button" id="journalBtn">Esporta il diario</button></div>
   <h2>Esami</h2>
   <div id="exams"></div>
   <h2>Punti deboli</h2>
@@ -337,7 +357,7 @@ body.g3d .orb canvas { opacity: 0; }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max" } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max" } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -346,6 +366,7 @@ body.g3d .orb canvas { opacity: 0; }
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       S.log = S.log.slice(-400); S.facts = S.facts.slice(-60); S.board = S.board.slice(-40); S.mistakes = S.mistakes.slice(-300); S.journal = S.journal.slice(-120); S.materials = S.materials.slice(-30).map((m) => ({ ...m, text: String(m.text || "").slice(0, 25000) }));
+      S.chat = history.slice(-30).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) }));
       const keep = { ...S, board: S.board.filter((b) => !b.ephemeral) }; // the flip-card review is never stored
       local.set(keep);
       if (docRef) docRef.set({ json: JSON.stringify(keep) }).catch(() => {});
@@ -354,6 +375,7 @@ body.g3d .orb canvas { opacity: 0; }
   };
   const loadState = async () => {
     const cached = local.get(); if (cached) S = Object.assign(blank(), cached);
+    history = (S.chat || []).slice();
     render();
     try {
       const loaded = () => { S.settings = Object.assign(blank().settings, S.settings); };
@@ -363,7 +385,7 @@ body.g3d .orb canvas { opacity: 0; }
       if (!dbNs || !uid) return;
       db = dbNs; docRef = db.doc(`data/users/${uid}/state`);
       const snap = await docRef.get();
-      if (snap.exists) { const d = snap.data(); if (d && d.json) { S = Object.assign(blank(), JSON.parse(d.json)); loaded(); } render(); }
+      if (snap.exists) { const d = snap.data(); if (d && d.json) { S = Object.assign(blank(), JSON.parse(d.json)); loaded(); history = (S.chat || []).slice(); restoreFocus(); renderReplies(); } render(); }
       else if (cached) docRef.set({ json: JSON.stringify(S) }).catch(() => {});
     } catch {}
   };
@@ -386,7 +408,7 @@ body.g3d .orb canvas { opacity: 0; }
     $("sMats").textContent = `${S.materials.length} ${T("materiali", "materials")}`;
     $("pArchive").textContent = `${S.materials.length} ${T("materiali", "materials")} · ${S.board.length} ${T("schemi", "boards")}`;
     $("sub").textContent = S.name ? T(`sistema di studio · ${S.name}`, `study system · ${S.name}`) : T("sistema di studio", "study system");
-    try { const v = voiceName(); $("pVoice").textContent = v; $("voiceChip").textContent = T("voce · ", "voice · ") + v.replace(/^(Microsoft|Google|Apple|Claude)\s+/i, "").split(/[\s(-]/)[0].slice(0, 12); } catch {}
+    try { const v = voiceName(); $("pVoice").textContent = v; const short = v.replace(/^(Microsoft|Google|Apple|Claude)\s+/i, "").split(/[\s(-]/)[0].slice(0, 12); $("voiceChip").textContent = T("voce · ", "voice · ") + (/^voce$|^device$/i.test(short) ? "auto" : short); } catch {}
     $("pCore").textContent = `Claude · ${S.settings.power === "max" ? T("massima potenza", "maximum power") : T("rapido", "fast")}`;
   };
   const setState = (s, label) => {
@@ -409,6 +431,13 @@ body.g3d .orb canvas { opacity: 0; }
   // ---------------------------------------------------------------- tools Aurora can call (they run here, in the page)
   const timers = [];
   app.focus = null;
+  const armFocus = (f) => {
+    timers.forEach(clearTimeout); timers.length = 0;
+    const now = Date.now(), subject = f.subject, minutes = f.min || Math.round((f.end - f.start) / 60000), brk = f.brk || 0;
+    if (now < f.end) timers.push(setTimeout(() => announce(T(`Blocco completato: ${minutes} minuti di ${subject}.${brk ? ` Pausa di ${brk} minuti.` : ""}`, `Block complete: ${minutes} minutes of ${subject}.${brk ? ` Take a ${brk}-minute break.` : ""}`)), f.end - now));
+    if (brk && now < f.breakEnd) timers.push(setTimeout(() => announce(T(`Pausa terminata. Riprendiamo ${subject}.`, `Break's over. Back to ${subject}?`)), f.breakEnd - now));
+  };
+  const restoreFocus = () => { const f = S.focus; if (f && Date.now() < f.breakEnd) { app.focus = f; armFocus(f); } else if (f) S.focus = null; };
   const tools = [
     { name: "remember", description: "Save a lasting fact about the student (name, courses, exam dates, goals, weak spots, how they like to study). Call it whenever they share one.", inputSchema: { type: "object", properties: { fact: { type: "string" } }, required: ["fact"] },
       execute: ({ fact }) => { S.facts.push(String(fact)); save(); return "saved"; } },
@@ -423,12 +452,9 @@ body.g3d .orb canvas { opacity: 0; }
     { name: "start_study_session", description: "Start a Pomodoro focus session: you will announce aloud when focus time ends and when the break ends (while this page stays open).", inputSchema: { type: "object", properties: { subject: { type: "string" }, minutes: { type: "integer" }, break_minutes: { type: "integer" } }, required: ["subject"] },
       execute: ({ subject, minutes = 25, break_minutes = 5 }) => {
         minutes = Math.max(5, Math.min(120, Number(minutes) || 25)); break_minutes = Math.max(0, Math.min(60, Number(break_minutes) || 0));
-        timers.forEach(clearTimeout); timers.length = 0;
-        app.focus = { subject: String(subject), start: Date.now(), end: Date.now() + minutes * 60000, breakEnd: Date.now() + (minutes + break_minutes) * 60000 };
-        holdScreen(true);
+        app.focus = { subject: String(subject), min: minutes, brk: break_minutes, start: Date.now(), end: Date.now() + minutes * 60000, breakEnd: Date.now() + (minutes + break_minutes) * 60000 };
+        S.focus = app.focus; armFocus(app.focus); holdScreen(true);
         S.log.push({ day: today(), kind: "focus", subject: String(subject).toLowerCase(), min: minutes }); save();
-        timers.push(setTimeout(() => announce(T(`Blocco completato: ${minutes} minuti di ${subject}.${break_minutes ? ` Pausa di ${break_minutes} minuti.` : ""}`, `Block complete: ${minutes} minutes of ${subject}.${break_minutes ? ` Take a ${break_minutes}-minute break.` : ""}`)), minutes * 60000));
-        if (break_minutes) timers.push(setTimeout(() => announce(T(`Pausa terminata. Riprendiamo ${subject}.`, `Break's over. Back to ${subject}?`)), (minutes + break_minutes) * 60000));
         const end = new Date(Date.now() + minutes * 60000); return `started, ends at ${end.getHours()}:${String(end.getMinutes()).padStart(2, "0")}`;
       } },
     { name: "record_quiz", description: "Save the score of a quiz you just ran.", inputSchema: { type: "object", properties: { subject: { type: "string" }, correct: { type: "integer" }, total: { type: "integer" } }, required: ["subject", "correct", "total"] },
@@ -442,7 +468,7 @@ body.g3d .orb canvas { opacity: 0; }
     { name: "change_voice", description: "Switch to the next voice when the student asks to change your voice (\"cambia voce\"). Then say one short sentence so they hear it.", inputSchema: { type: "object", properties: {} },
       execute: () => ({ now_using: changeVoice() }) },
     { name: "stop_study_session", description: "Stop the current focus session timer.", inputSchema: { type: "object", properties: {} },
-      execute: () => { timers.forEach(clearTimeout); timers.length = 0; app.focus = null; return "stopped"; } },
+      execute: () => { timers.forEach(clearTimeout); timers.length = 0; app.focus = null; S.focus = null; save(); return "stopped"; } },
     { name: "list_materials", description: "List the study materials (notes, PDFs, texts) the student uploaded.", inputSchema: { type: "object", properties: {} },
       execute: () => S.materials.map(({ id, name, chars }) => ({ id, name, chars })) },
     { name: "read_material", description: "Read an uploaded study material, to explain, summarise, draw diagrams or quiz the student on it. Base what you teach on it.", inputSchema: { type: "object", properties: { id: { type: "integer" }, offset: { type: "integer" } }, required: ["id"] },
@@ -485,6 +511,10 @@ body.g3d .orb canvas { opacity: 0; }
     { name: "study_stats", description: "The student's progress over the last 7 days: minutes per subject, quiz accuracy, streak, flashcards.", inputSchema: { type: "object", properties: {} },
       execute: () => { const since = today(new Date(Date.now() - 7 * 86400000)); const by = {}; S.log.filter((l) => l.day >= since).forEach((l) => { const b = by[l.subject] ||= { minutes: 0, ok: 0, n: 0 }; b.minutes += l.min || 0; b.ok += l.ok || 0; b.n += l.n || 0; });
         return { subjects: Object.entries(by).map(([s, b]) => ({ subject: s, minutes: Math.round(b.minutes), quiz_accuracy: b.n ? Math.round((100 * b.ok) / b.n) + "%" : null })), streak_days: streak(), flashcards: S.cards.length, due_now: due().length }; } },
+    { name: "suggest_replies", description: "Offer 2-4 short replies the student can tap to send next (each under 6 words, in their language, e.g. 'Fammi un esempio', 'Verificami', 'Non ho capito'). Call it at the end of most turns. Never read them aloud.", inputSchema: { type: "object", properties: { replies: { type: "array", items: { type: "string" } } }, required: ["replies"] },
+      execute: ({ replies }) => { app.replies = (replies || []).map((r) => String(r).trim().slice(0, 48)).filter(Boolean).slice(0, 4); return "shown as buttons"; } },
+    { name: "show_progress", description: "Open the progress dashboard on the board: study minutes for the last 14 days against the daily goal, accuracy and mistakes by subject, flashcard memory by deck, and an estimated readiness for each upcoming exam. Returns the same numbers so you can comment on them in one or two sentences.", inputSchema: { type: "object", properties: {} },
+      execute: () => { openProgress(); const p = progressData(); return { minutes_last_14_days: p.days.reduce((a, d) => a + d.min, 0), subjects: p.subjects.map((b) => ({ subject: b.subject, minutes: Math.round(b.min), accuracy: b.n ? Math.round((100 * b.ok) / b.n) + "%" : null, mistakes: b.mistakes })), exams: p.exams, streak: p.streak }; } },
   ];
 
   const persona = () => `You are Aurora, ${S.name ? S.name + "'s" : "the student's"} personal study system, speaking aloud through a helmet-style voice interface.
@@ -496,6 +526,10 @@ Exams: ${S.exams.length ? S.exams.map((e) => `#${e.id} ${e.subject} on ${e.date}
 Weak spots: ${weakList().slice(0, 5).map((w) => `${w.subject}/${w.topic} x${w.count}`).join("; ") || "none yet"}. Log mistakes with log_mistake when they happen; open sessions by revisiting the top weak spot when relevant.
 Maths and science: calculate (math.js) for every number that matters, derivatives, simplification, units; show_plot for function graphs; show_steps for worked solutions revealed one step at a time; show_cloze for fill-in-the-blank drills. set_daily_goal and set_timer exist too. The student also has a library of 100+ ready-made actions; requests may come from it.
 Other tools: show_quiz for interactive multiple-choice checks on the board (results come back to you as a note in their next message); start_flashcard_review for silent self-review; read_aloud to read their materials; focus_sound for rain/brown/white noise; save_session_summary at the end of a session; set_study_mode to change mode.
+Quick replies: end most turns by calling suggest_replies with 2-4 short options the student is likely to tap next (under 6 words each, in their language); never say them aloud.
+Maths on the board: in show_notes, show_steps, show_quiz, show_table and show_cloze write formulas in LaTeX between $...$ (inline) or $$...$$ (display); they are typeset properly. In speech keep formulas in words.
+Progress: show_progress opens the progress dashboard (14 days of study, accuracy by subject, flashcard memory, exam readiness).
+Continuity: this conversation is kept between visits; when the student comes back, pick up where you left off if it makes sense. A note "[On the board now: ...]" tells you what the student is looking at.
 Board: use it generously. show_diagram for concept maps, process flows, causal chains and timelines; flowcharts (flowchart LR/TD with A["label"] --> B["label"]) are shown to the student as interactive 3D concept maps, so prefer them for concept maps; show_notes for structured summaries (definitions, theorems, key passages, formulas written in words or plain notation); show_table for comparisons. After drawing, say one sentence about it, don't read it out.
 Vision: the student may send photos of pages, exercises, graphs or handwritten work. Read carefully, state in one line what you see, then work: for exercises, ask them to attempt first and guide step by step; for their work, correct it rigorously.
 Speech: your words are read aloud. Plain prose only: no markdown, lists, emoji or symbols. Usually one to three sentences, then hand the turn back. Say formulas in words. Reply in ${it() ? "Italian (use tu, natural adult register)" : "English"} unless they clearly speak another language.
@@ -676,6 +710,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     if (wk[0]) act(T(`Lavora su: ${wk[0].topic.slice(0, 28)}`, `Work on: ${wk[0].topic.slice(0, 28)}`), () => ask(T(`Lavoriamo sul mio punto debole "${wk[0].topic}" (${wk[0].subject}): spiegamelo di nuovo e poi verificami.`, `Let's work on my weak spot "${wk[0].topic}" (${wk[0].subject}).`)));
     if (ex) act(T(`Piano per ${ex.subject}`, `Plan for ${ex.subject}`), () => ask(T(`Prepara il piano di studio fino all'esame di ${ex.subject} del ${ex.date}.`, `Plan my study up to the ${ex.subject} exam on ${ex.date}.`)));
     act(T("Cosa studio oggi?", "What should I study today?"), () => ask(T("Cosa conviene studiare oggi? Decidi in base a esami, punti deboli e flashcard in scadenza, e proponimi il primo blocco.", "What should I study today? Decide from exams, weak spots and due cards.")));
+    act(T("Progressi", "Progress"), () => openProgress());
     act(T("Libreria funzioni", "Function library"), () => openLib());
     box.appendChild(acts); body.appendChild(box);
   };
@@ -699,7 +734,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     upd(); wrap.prepend(sc);
     if (done() && score() < item.questions.length) { const again = el("button", "btn primary", T("Rifai le sbagliate", "Retry the wrong ones")); again.type = "button";
       again.onclick = () => pushBoard({ type: "quiz", title: item.title + T(" · ripresa", " · retry"), subject: item.subject, questions: item.questions.filter((q, k) => picks[k] !== q.answer), picks: {} }); wrap.appendChild(again); }
-    body.appendChild(wrap);
+    body.appendChild(wrap); typeset(body);
   };
 
   // ---------------------------------------------------------------- exports (Anki and the journal)
@@ -726,6 +761,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     $("bPrev").disabled = boardIdx === 0; $("bNext").disabled = boardIdx === S.board.length - 1;
     const body = $("bBody"); body.textContent = "";
     $("board").classList.remove("g3"); G3.hideGraph(); $("b3d").hidden = true;
+    const studyable = ["diagram", "notes", "table", "plot", "steps"].includes(item.type); $("bQuiz").hidden = !studyable; $("bCards").hidden = !studyable;
     $("board").classList.remove("fly"); void $("board").offsetWidth; $("board").classList.add("fly");
     if (item.type === "diagram") {
       if (G3.ready && G3.showGraph(item.code, item.title)) { $("b3d").hidden = false; $("b3d").textContent = "2D"; $("board").classList.add("g3"); return; }
@@ -739,12 +775,15 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     } else if (item.type === "quiz") { renderQuiz(item, body);
     } else if (item.type === "review") { renderReview(body);
     } else if (item.type === "briefing") { renderBriefing(body);
+    } else if (item.type === "progress") { renderProgress(body);
+    } else if (item.type === "welcome") { renderWelcome(body);
     } else if (item.type === "table") {
       const wrap = el("div", "tbl"), tb = el("table"), tr = el("tr");
       (item.columns || []).forEach((c) => tr.appendChild(el("th", "", c))); const thead = el("thead"); thead.appendChild(tr); tb.appendChild(thead);
       const tbody = el("tbody"); (item.rows || []).forEach((r) => { const row = el("tr"); (r || []).forEach((c) => row.appendChild(el("td", "", c))); tbody.appendChild(row); }); tb.appendChild(tbody);
       wrap.appendChild(tb); body.appendChild(wrap);
     }
+    typeset(body);
   };
   const hideBoard = () => { $("board").hidden = true; $("stage").classList.remove("compact"); $("board").classList.remove("g3"); G3.hideGraph(); };
   const toggle3D = async () => {
@@ -870,6 +909,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     ["Lingue", "Pronuncia", "Leggimi ad alta voce frasi utili su {t} e spiegami la pronuncia."],
     ["Lingue", "Simulazione d'esame orale di lingua", "Simula un esame orale di lingua su {t} e valutami."],
     ["Pianificare", "Briefing di oggi", "__briefing__"],
+    ["Pianificare", "Dashboard dei progressi", "__progress__"],
     ["Pianificare", "Registra un esame", "Ho un esame su {t}: chiedimi la data e gli argomenti e registralo."],
     ["Pianificare", "Piano fino all'esame", "Prepara il piano di studio giorno per giorno fino al mio prossimo esame."],
     ["Pianificare", "Piano della settimana", "Organizzami la settimana di studio con blocchi realistici."],
@@ -915,13 +955,14 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     cats.forEach((cat) => {
       const items = LIB.filter((x) => x[0] === cat && (!q || (x[1] + " " + x[2] + " " + cat).toLowerCase().includes(q))); if (!items.length) return;
       const sec = el("section", "libcat"); sec.appendChild(el("h3", "", `${cat} · ${items.length}`)); const grid = el("div", "libgrid");
-      items.forEach(([, name, prompt]) => { const b = el("button", "libitem"); b.type = "button"; b.append(el("b", "", name), el("small", "", prompt === "__briefing__" ? T("Esami, flashcard, punti deboli e cosa fare adesso.", "Exams, cards, weak spots and what to do now.") : prompt.replace("{t}", "…"))); b.onclick = () => runLib(prompt); grid.appendChild(b); shown++; });
+      items.forEach(([, name, prompt]) => { const b = el("button", "libitem"); b.type = "button"; b.append(el("b", "", name), el("small", "", prompt === "__briefing__" ? T("Esami, flashcard, punti deboli e cosa fare adesso.", "Exams, cards, weak spots and what to do now.") : prompt === "__progress__" ? T("Studio degli ultimi 14 giorni, materie, flashcard e preparazione agli esami.", "14 days of study, subjects, cards and exam readiness.") : prompt.replace("{t}", "…"))); b.onclick = () => runLib(prompt); grid.appendChild(b); shown++; });
       sec.appendChild(grid); box.appendChild(sec);
     });
     $("libCount").textContent = `${shown} ${T("funzioni", "functions")}`;
   };
   const runLib = (prompt) => {
     if (prompt === "__briefing__") { $("libSheet").hidden = true; showBriefing(); return; }
+    if (prompt === "__progress__") { $("libSheet").hidden = true; openProgress(); return; }
     const topic = $("libTopic").value.trim() || app.lastTopic || T("l'argomento che stiamo studiando", "the topic we are studying");
     if ($("libTopic").value.trim()) app.lastTopic = $("libTopic").value.trim();
     $("libSheet").hidden = true; ask(prompt.replace(/\{t\}/g, topic));
@@ -934,6 +975,16 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   // ---------------------------------------------------------------- maths: exact calculator, function plots, step-by-step, cloze
   let mathReady = null;
   const getMath = () => (mathReady ||= loadScript("https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.11.0/math.min.js").then(() => window.math));
+  // real formulas on the board: LaTeX between $...$ or $$...$$, typeset by MathJax as SVG (no stylesheet or font files needed)
+  let texReady = null;
+  const getTex = () => (texReady ||= (() => {
+    window.MathJax = { tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"], ["\\[", "\\]"]] }, svg: { fontCache: "global" }, options: { enableMenu: false }, startup: { typeset: false } };
+    return loadScript("https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js").then(() => window.MathJax.startup.promise).then(() => window.MathJax);
+  })());
+  const typeset = async (node) => {
+    if (!node || !/\$[^$\n]+\$|\\\(|\\\[/.test(node.textContent || "")) return;
+    try { const MJ = await getTex(); await MJ.typesetPromise([node]); } catch (e) { texReady = null; }
+  };
   const renderPlot = async (item, body) => {
     const m = await getMath(); const W = 900, H = 560; const c = el("canvas"); c.width = W; c.height = H; c.style.cssText = "width:100%;max-width:900px;display:block;margin:0 auto;aspect-ratio:900/560;height:auto";
     const x = c.getContext("2d"); const x0 = Number(item.xmin ?? -10), x1 = Number(item.xmax ?? 10);
@@ -961,7 +1012,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     item.steps.slice(0, shown).forEach((st, i) => { const d = el("div", "q"); d.append(el("div", "n", `${T("passo", "step")} ${i + 1}`), el("p", "", st)); box.appendChild(d); });
     if (shown < item.steps.length) { const b = el("button", "btn primary", T(`Mostra il passo ${shown + 1} di ${item.steps.length}`, `Show step ${shown + 1} of ${item.steps.length}`)); b.type = "button"; b.onclick = () => { item.shown = shown + 1; save(); $("bBody").textContent = ""; renderSteps(item, $("bBody")); }; box.appendChild(b); }
     else if (item.answer) box.appendChild(el("div", "score", T("risultato · ", "result · ") + item.answer));
-    body.appendChild(box);
+    body.appendChild(box); typeset(body);
   };
   const renderCloze = (item, body) => {
     const box = el("div", "qz"); const p = el("p", ""); p.style.lineHeight = "2.1"; const inputs = [];
@@ -973,45 +1024,177 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       inputs.forEach((i) => { const alts = i.dataset.answer.split("|").map(norm); const right = alts.includes(norm(i.value)); i.style.borderBottomColor = right ? "var(--listen)" : "var(--bad)"; if (right) ok++; else { i.title = alts[0]; S.mistakes.push({ subject: item.subject || "generale", topic: alts[0], note: T("esercizio a completamento", "cloze exercise"), day: today() }); } });
       res.textContent = T(`corrette · ${ok}/${inputs.length} · passa sopra le caselle rosse per la soluzione`, `correct · ${ok}/${inputs.length} · hover red boxes for the answer`);
       S.log.push({ day: today(), kind: "quiz", subject: item.subject || "generale", min: inputs.length, ok, n: inputs.length }); app.quizNote = `[Cloze "${item.title}" checked: ${ok}/${inputs.length}.]`; save(); };
-    box.append(b, res); body.appendChild(box);
+    box.append(b, res); body.appendChild(box); typeset(body);
   };
 
   // ---------------------------------------------------------------- the brain (Claude, through this page)
   const sentenceSplit = /^(.+?[.!?…])(\s+)/s;
   const ask = async (text) => {
-    text = (text || "").trim(); if (!text || app.busy) return;
+    text = (text || "").trim(); if (!text) return;
+    if (app.busy) { app.queue = text; $("heard").textContent = T("in coda › ", "queued › ") + text; return; }
     if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Pausa. Tocca il quadrante quando vuoi riprendere.", "All right, I'll pause. Tap me whenever you like.")); return; }
     if (!app.sample) { $("line").textContent = T("Per risponderti mi serve il permesso di usare Claude da questa pagina. Ricarica e consenti quando te lo chiede.", "I need permission to use Claude from this page. Reload and allow it when asked."); return; }
-    app.busy = true; app.auto = true; hush(); $("heard").textContent = text; setState("thinking"); G3.hear(text); G3.endHear();
-    history.push({ role: "user", content: (app.quizNote ? app.quizNote + "\n" : "") + text }); app.quizNote = ""; history = history.slice(-24);
+    app.replies = []; $("replies").hidden = true; app.busy = true; app.auto = true; hush(); $("heard").textContent = text; setState("thinking"); G3.hear(text); G3.endHear();
+    const bctx = boardContext();
+    history.push({ role: "user", content: (app.quizNote ? app.quizNote + "\n" : "") + (bctx ? bctx + "\n" : "") + text }); app.quizNote = ""; history = history.slice(-24);
+    while (history.length && history[0].role !== "user") history.shift(); // the transcript always opens with the student
     S.log.push({ day: today(), kind: "chat", subject: "", min: 1 }); save();
-    const messages = [{ role: "user", content: persona() + "\n\n---\nThe conversation starts now." }, { role: "assistant", content: T("Ci sono.", "I'm here.") }, ...history];
+    // safe levels after a failure: 1 = no model tier or effort, shorter transcript; 2 = also no tools and no photos
+    const lvl = app.safeLevel || 0; let hist = lvl ? history.slice(-8) : history; while (hist.length && hist[0].role !== "user") hist = hist.slice(1);
+    const messages = [{ role: "user", content: persona() + "\n\n---\nThe conversation starts now." }, { role: "assistant", content: T("Ci sono.", "I'm here.") }, ...hist];
     let spokenUpTo = 0, full = "";
     const flushSentences = (final) => {
       let rest = full.slice(spokenUpTo);
       while (true) { const m = sentenceSplit.exec(rest); if (!m || m[1].length < 8) break; speakLine(m[1]); spokenUpTo += m[0].length; rest = full.slice(spokenUpTo); }
       if (final && rest.trim()) { speakLine(rest.trim()); spokenUpTo = full.length; }
     };
-    app.abort = new AbortController();
+    let retryText = ""; app.abort = new AbortController();
     try {
       const wrapped = tools.map((t) => ({ ...t, execute: async (input) => { app.lastTool = t.name; setState("tool", { add_flashcard: T("flashcard salvata", "flashcard saved"), start_study_session: T("timer avviato", "timer started"), show_diagram: T("schema in costruzione", "building diagram"), show_notes: T("sintesi in corso", "writing summary"), show_table: T("tabella in corso", "building table"), read_material: T("lettura materiali", "reading materials") }[t.name]); return t.execute(input || {}); } }));
-      const power = S.settings.power === "max" ? { modelTier: "complex", effort: "high" } : { modelTier: "default" };
+      const power = lvl ? {} : S.settings.power === "max" ? { modelTier: "complex" } : { modelTier: "default" };
       const imgs = pendingImages; pendingImages = [];
       let imageOpt = {};
-      if (imgs.length) { try { const lim = await app.sample.limits(); if (lim && lim.images) imageOpt = { images: imgs.slice(0, 5) }; else $("heard").textContent = T("(qui non posso vedere le foto: incolla il testo)", "(I can't see photos here: paste the text)"); } catch {} }
-      const res = await app.sample(messages, { ...power, ...imageOpt, tools: wrapped, signal: app.abort.signal, cache: false, onText: ({ text }) => { if (!text || text === "Thinking...") return; full = text; $("line").textContent = text; flushSentences(false); } });
+      if (imgs.length && lvl < 2) { try { const lim = await app.sample.limits(); if (lim && lim.images) imageOpt = { images: imgs.slice(0, 5) }; else $("heard").textContent = T("(qui non posso vedere le foto: incolla il testo)", "(I can't see photos here: paste the text)"); } catch {} }
+      const res = await app.sample(messages, { ...power, ...imageOpt, ...(lvl >= 2 ? {} : { tools: wrapped }), signal: app.abort.signal, cache: false, onText: ({ text }) => { if (!text || text === "Thinking...") return; full = text; $("line").textContent = text; flushSentences(false); } });
       full = (res && res.text) || full; $("line").textContent = full; flushSentences(true);
-      history.push({ role: "assistant", content: full || "…" });
+      history.push({ role: "assistant", content: full || "…" }); app.retried = false; save();
       if (res && res.modelTierApplied) $("pCore").textContent = "Claude · " + T(res.modelTierApplied === "complex" ? "massima potenza" : "modalità rapida", res.modelTierApplied === "complex" ? "maximum power" : "fast mode");
       if (!spokenUpTo && !pendingLines) setState(dictActive ? "listening" : "idle");
     } catch (e) {
       history.pop();
+      const code = (e && (e.code || e.name)) || "";
+      app.lastError = `${code} ${(e && e.message) || (typeof e === "string" ? e : "")}`.trim().slice(0, 160) || T("sconosciuto", "unknown");
+      try { app.errors.push(app.lastError); app.errors = app.errors.slice(-5); } catch {}
+      if (code === "rate_limited" && !app.retried) { app.retried = true; retryText = text; }
+      else if (code !== "rate_limited" && code !== "not_granted" && code !== "AbortError" && (app.safeLevel || 0) < 2) { app.safeLevel = (app.safeLevel || 0) + 1; retryText = text; app.fastRetry = true; }
+      else app.retried = false;
       const msg = e && e.code === "rate_limited" ? T("Servizio momentaneamente saturo. Riprova tra qualche secondo.", "I need a short breather: try again in a moment.")
         : e && e.code === "not_granted" ? T("Non ho il permesso di usare Claude da questa pagina: consentilo nelle autorizzazioni dell'artifact.", "I'm not allowed to use Claude from this page: allow it in the artifact's permissions.")
-        : T("Errore di elaborazione. Riprova.", "Something went wrong. Try again.");
-      $("line").textContent = msg; app.auto = false; setState(dictActive ? "listening" : "idle");
-    } finally { app.busy = false; if (app.state !== "speaking" && pendingLines === 0) afterSpeaking(); }
+        : T(`Errore di elaborazione (${app.lastError}). Riprova, e se si ripete mandami questo testo.`, `Something went wrong (${app.lastError}). Try again.`);
+      $("line").textContent = retryText ? (app.fastRetry ? T("Un intoppo: riprovo subito in modalità semplificata…", "A hiccup: retrying in a simpler mode…") : T("Servizio saturo: riprovo da sola tra 5 secondi.", "Busy right now: retrying in 5 seconds.")) : msg; app.auto = false; setState(dictActive ? "listening" : "idle");
+    } finally {
+      app.busy = false; $("replies").hidden = false; renderReplies();
+      if (app.state !== "speaking" && pendingLines === 0) afterSpeaking();
+      if (retryText) { const ms = app.fastRetry ? 400 : 5000; app.fastRetry = false; setTimeout(() => ask(retryText), ms); }
+      else if (app.queue) { const q = app.queue; app.queue = ""; setTimeout(() => ask(q), 60); }
+    }
   };
+
+  // ---------------------------------------------------------------- quick replies under the answer
+  const renderReplies = () => {
+    const box = $("replies"); box.textContent = ""; if (app.busy) return;
+    const list = app.replies && app.replies.length ? app.replies
+      : history.length ? [T("Spiegami meglio", "Explain more"), T("Fammi un esempio", "Give me an example"), T("Verificami", "Test me"), T("Fammi lo schema", "Draw the map")]
+      : [T("Cosa studio oggi?", "What should I study today?"), T("Ho un esame da preparare", "I have an exam coming"), T("Interrogami", "Quiz me"), T("Ripassiamo le flashcard", "Review my flashcards")];
+    list.forEach((t) => { const b = el("button", "reply", t); b.type = "button"; b.onclick = () => ask(t); box.appendChild(b); });
+  };
+
+  // ---------------------------------------------------------------- what is on the board, sent once with the next message
+  const boardContext = () => {
+    if ($("board").hidden || boardIdx < 0) return "";
+    const item = S.board[boardIdx]; if (!item || item.ephemeral || app.ctxKey === item.at) return "";
+    app.ctxKey = item.at;
+    const body = item.type === "diagram" ? item.code
+      : item.type === "notes" ? (item.sections || []).map((x) => x.heading + ": " + (x.points || []).join("; ")).join(" | ")
+      : item.type === "table" ? [(item.columns || []).join(" / "), ...(item.rows || []).map((r) => (r || []).join(" / "))].join(" | ")
+      : item.type === "steps" ? item.problem + " | " + (item.steps || []).join(" | ")
+      : item.type === "plot" ? (item.functions || []).map((f) => f.expr).join(", ")
+      : item.type === "quiz" ? (item.questions || []).map((q) => q.q).join(" | ")
+      : item.type === "cloze" ? item.text : "";
+    return `[On the board now: "${item.title}" (${item.type}): ${String(body).slice(0, 1500)}]`;
+  };
+  $("bQuiz").onclick = () => { const it_ = S.board[boardIdx]; if (it_) ask(T(`Verificami su "${it_.title}" con un quiz interattivo di 5 domande.`, `Test me on "${it_.title}" with a 5-question interactive quiz.`)); };
+  $("bCards").onclick = () => { const it_ = S.board[boardIdx]; if (it_) ask(T(`Crea le flashcard essenziali da "${it_.title}".`, `Make the key flashcards from "${it_.title}".`)); };
+
+  // ---------------------------------------------------------------- progress dashboard
+  const near = (a, b) => !!a && !!b && (a.includes(b) || b.includes(a));
+  const progressData = () => {
+    const days = [];
+    for (let i = 13; i >= 0; i--) { const d = today(new Date(Date.now() - i * 86400000)); days.push({ day: d, min: Math.round(S.log.filter((l) => l.day === d && l.kind !== "chat").reduce((a, l) => a + (l.min || 0), 0)) }); }
+    const since = today(new Date(Date.now() - 30 * 86400000)), since14 = today(new Date(Date.now() - 14 * 86400000)), subj = {};
+    const bucket = (k) => (subj[k] ||= { subject: k, min: 0, ok: 0, n: 0, mistakes: 0 });
+    S.log.filter((l) => l.day >= since && l.subject).forEach((l) => { const b = bucket(l.subject); if (l.kind !== "chat") b.min += l.min || 0; b.ok += l.ok || 0; b.n += l.n || 0; });
+    S.mistakes.filter((m) => m.day >= since && m.subject).forEach((m) => { bucket(m.subject).mistakes++; });
+    const decks = {}; S.cards.forEach((c) => { const d = decks[c.deck] ||= { deck: c.deck, n: 0, held: 0, solid: 0 }; d.n++; if (c.due > Date.now()) d.held++; if ((c.interval || 0) >= 21) d.solid++; });
+    const exams = S.exams.filter((e) => daysTo(e.date) >= 0).map((e) => {
+      const s = e.subject.toLowerCase(), parts = [];
+      const q = Object.values(subj).filter((b) => near(b.subject, s)); const ok = q.reduce((a, b) => a + b.ok, 0), n = q.reduce((a, b) => a + b.n, 0); if (n) parts.push(ok / n);
+      const cs = S.cards.filter((c) => near(c.deck, s)); if (cs.length) parts.push(cs.filter((c) => c.due > Date.now()).length / cs.length);
+      parts.push(Math.min(1, S.log.filter((l) => l.day >= since14 && l.kind !== "chat" && near(l.subject, s)).reduce((a, l) => a + (l.min || 0), 0) / 300));
+      return { subject: e.subject, date: e.date, days: daysTo(e.date), readiness: Math.round((100 * parts.reduce((a, b) => a + b, 0)) / parts.length) };
+    });
+    return { days, subjects: Object.values(subj).sort((a, b) => b.min - a.min), decks: Object.values(decks).sort((a, b) => b.n - a.n), exams, streak: streak() };
+  };
+  const openProgress = () => { S.board.push({ type: "progress", title: T("Progressi", "Progress"), at: Date.now(), ephemeral: true }); showBoard(S.board.length - 1); };
+  const meter = (pct) => { const m = el("span", "meter"); const i = el("i"); i.style.width = Math.max(0, Math.min(100, pct)) + "%"; m.appendChild(i); return m; };
+  const mkTable = (head, rows) => { const wrap = el("div", "tbl"), t = el("table"), th = el("thead"), tr = el("tr"); head.forEach((h) => tr.appendChild(el("th", "", h))); th.appendChild(tr); t.appendChild(th);
+    const tb = el("tbody"); rows.forEach((r) => { const row = el("tr"); r.forEach((c) => { const td = el("td"); if (c instanceof Node) td.appendChild(c); else td.textContent = c; row.appendChild(td); }); tb.appendChild(row); }); t.appendChild(tb); wrap.appendChild(t); return wrap; };
+  const pctCell = (v) => { const s = el("span", "", v + "%"); s.appendChild(meter(v)); return s; };
+  const renderProgress = (body) => {
+    const p = progressData(), box = el("div", "qz"), goal = S.settings.goal || 60, tot = p.days.reduce((a, d) => a + d.min, 0);
+    box.appendChild(el("div", "score", T(`ultimi 14 giorni · ${tot} min · serie ${p.streak} ${p.streak === 1 ? "giorno" : "giorni"} · obiettivo ${goal} min al giorno`, `last 14 days · ${tot} min · streak ${p.streak} · goal ${goal} min a day`)));
+    const W = 900, H = 260, c = el("canvas"); c.width = W; c.height = H; c.style.cssText = "width:100%;max-width:900px;height:auto;aspect-ratio:900/260;display:block";
+    c.setAttribute("role", "img"); c.setAttribute("aria-label", T(`Minuti di studio al giorno negli ultimi 14 giorni, totale ${tot}`, `Study minutes per day over 14 days, total ${tot}`));
+    const x = c.getContext("2d"), max = Math.max(goal * 1.25, ...p.days.map((d) => d.min)), L = 56, B = 40, TOP = 18, bw = (W - L - 10) / 14, Y = (v) => H - B - (v / max) * (H - B - TOP);
+    x.font = '24px "IBM Plex Mono", monospace'; x.lineWidth = 1;
+    [0, Math.round(max / 2), Math.round(max)].forEach((v) => { x.strokeStyle = "rgba(238,241,243,.08)"; x.beginPath(); x.moveTo(L, Y(v)); x.lineTo(W - 6, Y(v)); x.stroke(); x.fillStyle = "rgba(238,241,243,.45)"; x.textAlign = "right"; x.fillText(String(v), L - 10, Y(v) + 6); });
+    x.setLineDash([6, 6]); x.strokeStyle = "rgba(94,240,180,.7)"; x.beginPath(); x.moveTo(L, Y(goal)); x.lineTo(W - 6, Y(goal)); x.stroke(); x.setLineDash([]);
+    p.days.forEach((d, i) => { const bx = L + i * bw + bw * 0.2, w = bw * 0.6, last = i === 13;
+      x.fillStyle = last ? "#eef1f3" : d.min >= goal ? "#ff3b2f" : "rgba(255,59,47,.45)"; if (d.min) x.fillRect(bx, Y(d.min), w, H - B - Y(d.min));
+      x.fillStyle = last ? "#eef1f3" : "rgba(238,241,243,.5)"; x.textAlign = "center"; x.fillText(last ? T("oggi", "today") : String(new Date(d.day + "T12:00:00").getDate()), bx + w / 2, H - 12); });
+    box.appendChild(c);
+    box.appendChild(el("div", "note", T("barra rossa piena: obiettivo raggiunto · linea verde: obiettivo giornaliero", "solid red: goal met · green line: daily goal")));
+    const sec = (title) => box.appendChild(el("h3", "", title));
+    sec(T("Esami in arrivo", "Upcoming exams"));
+    if (p.exams.length) box.appendChild(mkTable([T("Esame", "Exam"), T("Data", "Date"), T("Mancano", "Left"), T("Preparazione stimata", "Estimated readiness")], p.exams.map((e) => [e.subject, fmtDay(e.date), `${e.days} ${T("g", "d")}`, pctCell(e.readiness)])));
+    else box.appendChild(el("p", "empty", T("Nessun esame registrato. Dì ad Aurora quando hai la prossima verifica.", "No exams yet. Tell Aurora when your next test is.")));
+    if (p.exams.length) box.appendChild(el("div", "note", T("stima: media di risultati nei quiz, flashcard ricordate e ore di studio della materia (5 ore in 14 giorni = pieno)", "estimate: average of quiz results, cards remembered and study time (5 hours in 14 days = full)")));
+    sec(T("Materie · ultimi 30 giorni", "Subjects · last 30 days"));
+    if (p.subjects.length) box.appendChild(mkTable([T("Materia", "Subject"), T("Minuti", "Minutes"), T("Quiz corretti", "Quiz accuracy"), T("Errori", "Mistakes")], p.subjects.slice(0, 10).map((b) => [b.subject, String(Math.round(b.min)), b.n ? pctCell(Math.round((100 * b.ok) / b.n)) : "—", String(b.mistakes)])));
+    else box.appendChild(el("p", "empty", T("Ancora nessun dato: studia, fai quiz e ripassa con Aurora e qui compaiono i progressi.", "No data yet: study, take quizzes and review with Aurora to see progress here.")));
+    sec(T("Flashcard per mazzo", "Flashcards by deck"));
+    if (p.decks.length) box.appendChild(mkTable([T("Mazzo", "Deck"), T("Carte", "Cards"), T("In memoria ora", "Remembered now"), T("Consolidate (21+ giorni)", "Solid (21+ days)")], p.decks.slice(0, 10).map((d) => [d.deck, String(d.n), pctCell(Math.round((100 * d.held) / d.n)), String(d.solid)])));
+    else box.appendChild(el("p", "empty", T("Nessuna flashcard: Aurora le crea mentre studiate.", "No flashcards yet: Aurora makes them as you study.")));
+    const acts = el("div", "grades"); acts.style.justifyContent = "flex-start";
+    const b = el("button", "btn primary", T("Cosa miglioro questa settimana?", "What should I improve this week?")); b.type = "button";
+    b.onclick = () => ask(T("Guarda i miei progressi e dimmi le due cose più utili da migliorare questa settimana, poi proponimi il primo blocco.", "Look at my progress and tell me the two most useful things to improve this week, then propose the first block."));
+    acts.appendChild(b); box.appendChild(acts); body.appendChild(box);
+  };
+
+  // ---------------------------------------------------------------- first visit: a short welcome that sets Aurora up
+  const showWelcome = () => { S.board.push({ type: "welcome", title: T("Benvenuto in Aurora", "Welcome to Aurora"), at: Date.now(), ephemeral: true }); showBoard(S.board.length - 1); };
+  const renderWelcome = (body) => {
+    const f = el("form", "form"); f.autocomplete = "off";
+    f.appendChild(el("p", "", T("Tre informazioni e preparo tutto su misura: spiegazioni al tuo livello, piano fino all'esame, flashcard e ripasso.", "Three details and I tailor everything: explanations at your level, a plan up to the exam, flashcards and review.")));
+    const field = (label, input) => { const l = el("label", "", label); l.appendChild(input); f.appendChild(l); return input; };
+    const inp = (id, ph, type = "text") => { const i = el("input"); i.id = id; i.type = type; i.placeholder = ph; return i; };
+    const name = field(T("Come ti chiami", "Your name"), inp("wName", T("il tuo nome", "your name"))); name.value = S.name || "";
+    const lvl = el("select"); lvl.id = "wLevel"; [["medie", T("Scuola media", "Middle school")], ["superiori", T("Scuola superiore", "High school")], ["universita", T("Università", "University")]].forEach(([v, t]) => { const o = el("option", "", t); o.value = v; lvl.appendChild(o); }); lvl.value = S.settings.level || "superiori"; field(T("Livello", "Level"), lvl);
+    const subs = field(T("Cosa stai studiando", "What you are studying"), inp("wSubs", T("es. storia, analisi 1, inglese", "e.g. history, calculus, French")));
+    const exS = field(T("Prossimo esame (facoltativo)", "Next exam (optional)"), inp("wExam", T("materia", "subject")));
+    const exD = field(T("Data dell'esame", "Exam date"), inp("wDate", "", "date"));
+    const row = el("div", "grades"); row.style.justifyContent = "flex-start";
+    const go = el("button", "btn primary", T("Inizia", "Start")); go.type = "submit"; const skip = el("button", "btn", T("Salta", "Skip")); skip.type = "button";
+    row.append(go, skip); f.appendChild(row);
+    skip.onclick = () => { S.onboarded = true; save(); hideBoard(); };
+    f.onsubmit = (e) => {
+      e.preventDefault(); S.onboarded = true;
+      if (name.value.trim()) S.name = name.value.trim().slice(0, 40);
+      S.settings.level = lvl.value;
+      if (subs.value.trim()) S.facts.push(T("Sta studiando: ", "Is studying: ") + subs.value.trim().slice(0, 200));
+      if (exS.value.trim() && /^\d{4}-\d{2}-\d{2}$/.test(exD.value)) { const id = (S.exams.reduce((m, x) => Math.max(m, x.id), 0) || 0) + 1; S.exams.push({ id, subject: exS.value.trim().slice(0, 60), date: exD.value, topics: [] }); S.exams.sort((a, b) => a.date.localeCompare(b.date)); }
+      save(); hideBoard();
+      ask(T("Ho appena compilato il benvenuto. Presentati in due frasi e proponimi da dove partire oggi.", "I just filled in the welcome. Introduce yourself in two sentences and suggest where to start today."));
+    };
+    body.appendChild(f);
+  };
+
+  // iPhone and Safari only let a page speak after a touch: the first touch unlocks the voice and the focus sounds
+  document.addEventListener("pointerdown", () => {
+    if (app.unlocked) return; app.unlocked = true;
+    try { if (synth && !synth.speaking) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } } catch {}
+    try { if (sndCtx && sndCtx.state === "suspended") sndCtx.resume(); } catch {}
+  }, { capture: true });
 
   // ---------------------------------------------------------------- gestures
   $("orb").addEventListener("click", () => {
@@ -1079,11 +1262,12 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   $("logBtn").onclick = () => { renderLog(); openSheet("logSheet", true); };
   $("closeLog").onclick = () => openSheet("logSheet", false);
   $("reviewBtn").onclick = () => { openSheet("logSheet", false); openReview(""); };
+  $("progBtn").onclick = () => { openSheet("logSheet", false); openProgress(); };
   $("ankiBtn").onclick = () => S.cards.length ? exportFile("aurora-flashcard-anki.csv", ankiCsv(), "text/csv") : ($("line").textContent = T("Nessuna flashcard da esportare.", "No flashcards to export."));
   $("journalBtn").onclick = () => S.journal.length ? exportFile("aurora-diario.md", journalMd(), "text/markdown") : ($("line").textContent = T("Il diario è ancora vuoto.", "The journal is empty."));
   $("libChip").onclick = () => openLib();
   $("soundChip").onclick = () => { const order = ["off", "pioggia", "marrone", "bianco"]; setSound(order[(order.indexOf(S.settings.sound || "off") + 1) % order.length]); };
-  $("newChat").onclick = () => { history = []; renderLog(); $("line").textContent = T("Nuova sessione. Materia e obiettivo?", "Fresh start. What are we studying?"); };
+  $("newChat").onclick = () => { history = []; app.replies = []; save(); renderReplies(); renderLog(); $("line").textContent = T("Nuova sessione. Materia e obiettivo?", "Fresh start. What are we studying?"); };
   $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setFx").value = S.settings.fx || "full"; $("diag").textContent = diagnosis(); $("setLevel").value = S.settings.level || "superiori"; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); openSheet("setSheet", true); };
   $("closeSet").onclick = () => openSheet("setSheet", false);
   const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, fx: $("setFx").value, level: $("setLevel").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim() });
@@ -1105,7 +1289,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const renderLog = () => {
     const log = $("log"); log.textContent = "";
     if (!history.length) { const d = document.createElement("div"); d.className = "turn sys"; d.textContent = T("ancora nessun messaggio in questa conversazione", "no messages in this conversation yet"); log.appendChild(d); }
-    history.forEach((m) => { const d = document.createElement("div"); d.className = "turn " + (m.role === "user" ? "user" : "ai"); d.textContent = String(m.content).replace(/^\[Board quiz[^\]]*\]\n/, ""); log.appendChild(d); });
+    history.forEach((m) => { const d = document.createElement("div"); d.className = "turn " + (m.role === "user" ? "user" : "ai"); d.textContent = String(m.content).replace(/^(\[(Board quiz|Cloze|On the board)[^\n]*\n)+/, ""); log.appendChild(d); });
     const decks = {}; S.cards.forEach((c) => { const d = decks[c.deck] ||= { n: 0, due: 0 }; d.n++; if (c.due <= Date.now()) d.due++; });
     const box = $("decks"); box.textContent = "";
     if (!S.cards.length) { const d = document.createElement("div"); d.className = "turn sys"; d.textContent = T("Nessuna flashcard: Aurora le crea mentre studiate, oppure chiedile \"fammi una flashcard su…\"", "No flashcards yet: Aurora makes them as you study, or ask \"make a flashcard about…\""); box.appendChild(d); }
@@ -1452,6 +1636,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     `${T("voce Claude", "Claude voice")}: ${app.tts ? T("sì", "yes") : "no"}`,
     `${T("voci dispositivo", "device voices")}: ${voicesFor().length}`,
     `3D: ${G3.ready ? T("sì", "yes") : "no"}`,
+    `${T("modalità di ripiego", "fallback level")}: ${app.safeLevel || 0}`,
     ...(app.errors.length ? [T("ultimi errori: ", "last errors: ") + app.errors.join(" | ")] : []),
   ].join(" · ");
 
@@ -1466,7 +1651,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       const now = Date.now();
       if (now < f.end) { const left = Math.ceil((f.end - now) / 1000); txt = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`; sub = f.subject; pct = 100 * (now - f.start) / (f.end - f.start); }
       else if (now < f.breakEnd) { const left = Math.ceil((f.breakEnd - now) / 1000); txt = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`; sub = T("pausa", "break"); pct = 100 * (now - f.end) / (f.breakEnd - f.end); }
-      else app.focus = null;
+      else { app.focus = null; S.focus = null; save(); }
     }
     $("pFocus").textContent = txt; $("pFocus").classList.toggle("warn", !!f && Date.now() >= f.end); $("pFocusSub").textContent = sub; $("pFocusBar").style.width = pct + "%";
     $("sFocus").textContent = "focus " + txt;
@@ -1491,9 +1676,9 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
 
   // ---------------------------------------------------------------- boot
   if (synth) synth.getVoices();
-  loadState();
+  loadState(); restoreFocus(); renderReplies();
   if (S.settings.fx !== "off") G3.init();
-  setTimeout(() => { if (S.lastBriefing !== today() && (S.exams.length || S.cards.length || S.mistakes.length || S.log.length)) { S.lastBriefing = today(); save(); showBriefing(); } }, 2200);
+  setTimeout(() => { if (S.lastBriefing !== today() && (S.exams.length || S.cards.length || S.mistakes.length || S.log.length)) { S.lastBriefing = today(); save(); showBriefing(); } else if (!S.onboarded && !S.name && !S.log.length && !S.exams.length && !S.cards.length && $("board").hidden) showWelcome(); }, 2200);
   if (window.claude && claude.use) {
     claude.use("sample").then((s) => { app.sample = s; if (!s) { $("line").textContent = T("Apri questa pagina in Claude per parlare con me.", "Open this page in Claude to talk with me."); } });
     claude.use("dictation").then((d) => { app.dict = d; if (d) wireDictation(d); else $("hint").textContent = T("microfono non disponibile · input testuale, risposta vocale", "no microphone · text in, voice out"); });
