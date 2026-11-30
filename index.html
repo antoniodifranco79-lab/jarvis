@@ -219,6 +219,27 @@ body.g3d .orb canvas { opacity: 0; }
   form.type { gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { .board.fly { animation: none; } .orb { transition: none; } .boot span { animation: none; opacity: 1; } .bar i { transition: none; } .brand h1::after { animation: none; } }
+
+/* fluid motion: one easing everywhere, compositor-only properties, no tap flash */
+:root { --ease-out: cubic-bezier(.22,1,.36,1); --ease-io: cubic-bezier(.65,0,.35,1); }
+html { -webkit-tap-highlight-color: transparent; }
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+#pLevel { width: 100% !important; transform: scaleX(0); transform-origin: left center; transition: none; will-change: transform; }
+.panel { transition: transform .5s var(--ease-out); will-change: transform; }
+button, .chip, .btn, .t, a { transition: color .25s var(--ease-out), border-color .25s var(--ease-out), background-color .25s var(--ease-out), opacity .25s var(--ease-out), transform .2s var(--ease-out); }
+button:active, .btn:active, .chip:active { transform: scale(.96); }
+#orb { transition: transform .35s var(--ease-out); }
+#orb:active { transform: scale(.97); }
+.panel, #bBody, .strip { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scroll-behavior: smooth; }
+#gl, #cv, #mini, #radar { will-change: transform; transform: translateZ(0); }
+#line, #heard { transition: opacity .35s var(--ease-out); }
+@keyframes aFadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes aBoardIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+.board:not([hidden]) { animation: aBoardIn .55s var(--ease-out) both; }
+.board-body > * { animation: aFadeUp .5s var(--ease-out) both; }
+.board-body > *:nth-child(2) { animation-delay: .05s; } .board-body > *:nth-child(3) { animation-delay: .1s; } .board-body > *:nth-child(n+4) { animation-delay: .14s; }
+.sheet:not([hidden]) { animation: aFadeUp .4s var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; } }
 </style>
 
 <div class="boot" id="boot" aria-hidden="true">
@@ -1575,29 +1596,41 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
 
     // ------------------------------------------------ frame
     let lastAcc = null, t0 = performance.now(); const par = { x: 0, y: 0, tx: 0, ty: 0 };
-    addEventListener("pointermove", (e) => { if (reduced) return; par.tx = e.clientX / innerWidth * 2 - 1; par.ty = e.clientY / innerHeight * 2 - 1;
-      document.querySelectorAll(".panel").forEach((el, i) => { el.style.transform = `perspective(900px) rotateY(${(i ? -9 : 9) + par.tx * 4}deg) rotateX(${-par.ty * 3}deg)`; }); });
+    addEventListener("pointermove", (e) => { if (reduced) return; par.tx = e.clientX / innerWidth * 2 - 1; par.ty = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+    let panels = null; let panelKey = "";
+    // smooth motion at any refresh rate (60, 90, 120 Hz) and through dropped frames: every step scales with real time
+    let lastNow = performance.now(), dt = 1 / 60, fstep = 1; const ease = (k) => 1 - Math.pow(1 - k, fstep); let ZERO = null;
+    // adaptive quality: if frames run slow the resolution drops a notch (and the bloom goes), if there is headroom it comes back
+    let qAvg = 16.7, qSince = performance.now(), qMax = 0, qPR = 0;
+    const adapt = (ms) => {
+      if (!qMax) { qMax = qPR = renderer.getPixelRatio(); }
+      qAvg += (ms - qAvg) * 0.05; const now = performance.now(); if (now - qSince < 2000) return;
+      if (qAvg > 24 && (qPR > 0.75 || composer)) { qSince = now; if (composer && qPR <= Math.max(0.75, qMax * 0.75)) { composer = null; renderer.setClearColor(0x000000, 0); } else { qPR = Math.max(0.75, +(qPR - 0.25).toFixed(2)); renderer.setPixelRatio(qPR); } }
+      else if (qAvg < 13 && qPR < qMax && now - qSince > 6000) { qSince = now; qPR = Math.min(qMax, +(qPR + 0.25).toFixed(2)); renderer.setPixelRatio(qPR); }
+    };
     api.frame = (s, lv) => {
-      const now = performance.now(), t = (now - t0) / 1000; const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+      const now = performance.now(), t = (now - t0) / 1000; const fms = now - lastNow; lastNow = now; dt = Math.min(0.1, Math.max(0.001, fms / 1000)); fstep = dt * 60; if (fms < 250) adapt(fms);
+      if (!reduced) { const pk = par.x.toFixed(3) + "," + par.y.toFixed(3); if (pk !== panelKey) { panelKey = pk; (panels || (panels = [...document.querySelectorAll(".panel")])).forEach((el, i) => { el.style.transform = `perspective(900px) rotateY(${(i ? -9 : 9) + par.x * 4}deg) rotateX(${-par.y * 3}deg)`; }); } }
+      const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
       if (renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.floor(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
       // keep the scene's origin on the orb: the camera's view is offset to the orb's centre and dollied to its size
       const r = $("orb").getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2; const orbR = Math.max(20, r.width / 2);
       camera.aspect = w / h; const tan = Math.tan((camera.fov * Math.PI) / 360); const dist = (3.15 * h) / (2 * tan * orbR);
-      const sway = reduced ? 0 : 0.35; par.x += (par.tx - par.x) * 0.05; par.y += (par.ty - par.y) * 0.05;
+      const sway = reduced ? 0 : 0.35; par.x += (par.tx - par.x) * ease(0.06); par.y += (par.ty - par.y) * ease(0.06);
       camera.position.set(Math.sin(t * 0.1) * sway * dist * 0.05 + par.x * dist * 0.12, Math.cos(t * 0.13) * sway * dist * 0.03 - par.y * dist * 0.08, dist); camera.lookAt(0, 0, 0);
       camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h); camera.updateProjectionMatrix();
       const acc = accFor(s); if (acc !== lastAcc) { accMats.forEach((m) => m.color.setHex(acc)); glow.material.color.setHex(acc); lastAcc = acc; }
       const speed = reduced ? 0 : s === "thinking" || s === "tool" ? 3 : s === "idle" ? 0.4 : 1.2;
-      root.children.forEach((g) => { const sp = g.userData.spin; if (sp) { g.rotation.z += sp[2] * 0.016 * speed; g.rotation.y += 0.0015 * speed; } });
+      root.children.forEach((g) => { const sp = g.userData.spin; if (sp) { g.rotation.z += sp[2] * dt * speed; g.rotation.y += 0.0015 * speed * fstep; } });
       const pulse = 1 + lv * 0.6 + Math.sin(t * (s === "idle" ? 1.3 : 3.2)) * 0.06;
       core.material.uniforms.uTime.value = t; core.material.uniforms.uLevel.value = lv; core.material.uniforms.uColor.value.setHex(acc);
       particles.scale.setScalar(1 + lv * 0.25); particles.material.size = 0.04 + lv * 0.05;
       core.scale.setScalar(pulse); glow.scale.setScalar(3.2 * pulse); core.userData.flare.scale.setScalar(1.6 * (1 + lv));
-      particles.rotation.y += 0.0006 * (speed + 0.5); grid.position.z = (t * 0.6) % (80 / 60);
+      particles.rotation.y += 0.0006 * (speed + 0.5) * fstep; grid.position.z = (t * 0.6) % (80 / 60);
       updateReadout(); readout.visible = $("board").hidden && w > 700;
       // words fly to the core and dissolve; sentences drift up and fade
-      for (let i = words.length - 1; i >= 0; i--) { const sp = words[i], k = (now - sp.userData.born) / sp.userData.life; if (k >= 1) { scene.remove(sp); dispose(sp); words.splice(i, 1); continue; } const e = k * k; sp.position.lerpVectors(sp.userData.from, new T3.Vector3(0, 0, 0), e); sp.material.opacity = Math.min(1, (1 - k) * 2.2); }
-      for (let i = sentences.length - 1; i >= 0; i--) { const sp = sentences[i], k = (now - sp.userData.born) / sp.userData.life; if (k >= 1) { scene.remove(sp); dispose(sp); sentences.splice(i, 1); continue; } sp.position.y += ((sp.userData.target ?? -3.55) - sp.position.y) * 0.08; sp.material.opacity = Math.min(1, (1 - k) * 3, k * 8); }
+      for (let i = words.length - 1; i >= 0; i--) { const sp = words[i], k = (now - sp.userData.born) / sp.userData.life; if (k >= 1) { scene.remove(sp); dispose(sp); words.splice(i, 1); continue; } const e = k * k * (3 - 2 * k); sp.position.lerpVectors(sp.userData.from, ZERO || (ZERO = new T3.Vector3()), e); sp.material.opacity = Math.min(1, (1 - k) * 2.2); }
+      for (let i = sentences.length - 1; i >= 0; i--) { const sp = sentences[i], k = (now - sp.userData.born) / sp.userData.life; if (k >= 1) { scene.remove(sp); dispose(sp); sentences.splice(i, 1); continue; } sp.position.y += ((sp.userData.target ?? -3.55) - sp.position.y) * ease(0.08); sp.material.opacity = Math.min(1, (1 - k) * 3, k * 8); }
       renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
       if (composer) { if (composer._w !== w || composer._h !== h) { composer.setSize(w, h); composer._w = w; composer._h = h; } composer.render(); }
       else { renderer.clear(); renderer.render(scene, camera); }
@@ -1605,9 +1638,9 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       if (graph && !$("board").hidden) {
         const br = $("bBody").getBoundingClientRect(); const bx = br.left, by = h - br.bottom, bw = br.width, bh = br.height;
         if (bw > 10 && bh > 10) {
-          graphZoom = Math.min(1, graphZoom + 0.018); const ease = 1 - Math.pow(1 - graphZoom, 3);
+          graphZoom = Math.min(1, graphZoom + 0.018 * fstep); const ease = 1 - Math.pow(1 - graphZoom, 3);
           gCam.aspect = bw / bh; gCam.position.set(0, 0.6, 30 - 20.5 * ease); gCam.lookAt(0, 0, 0); gCam.updateProjectionMatrix();
-          if (!reduced) { graphRot.y += graphRot.vy; graphRot.vy += (0.0025 - graphRot.vy) * 0.02; }
+          if (!reduced) { graphRot.y += graphRot.vy * fstep; graphRot.vy += (0.0025 - graphRot.vy) * ease(0.02); }
           graph.rotation.set(graphRot.x, graphRot.y, 0);
           graph.userData.pulses.forEach((d) => { const k = (t * 0.35 + d.userData.off) % 1; d.position.lerpVectors(d.userData.a, d.userData.b, k); });
           const grow = Math.min(1, graphZoom * 1.6), ge = 1 - Math.pow(1 - grow, 3); graph.scale.setScalar(0.2 + 0.8 * ge);
@@ -1647,9 +1680,9 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const W_ = "236,242,246", RED = "255,61,46";
   const arc = (ctx, r, w, col, a0, a1) => { ctx.beginPath(); ctx.arc(0, 0, r, a0, a1); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
   const draw = (now) => {
-    const t = (now - t0) / 1000, W = cv.width, c = W / 2, s = app.state;
+    const t = (now - t0) / 1000, W = cv.width, c = W / 2, s = app.state; const dt2 = Math.min(0.1, Math.max(0.001, (now - (draw.last || now)) / 1000)) || 1 / 60; draw.last = now;
     const target = s === "speaking" ? 0.35 + 0.3 * Math.abs(Math.sin(t * 7.3)) * Math.abs(Math.sin(t * 2.1)) : s === "listening" ? 0.15 + Math.min(0.55, $("heard").textContent.length / 80) + 0.1 * Math.abs(Math.sin(t * 9)) : s === "thinking" || s === "tool" ? 0.14 : 0.04;
-    sm += (target - sm) * 0.15; const lv = reduced ? 0.08 : sm; $("pLevel").style.width = Math.round(lv * 100) + "%";
+    sm += (target - sm) * (1 - Math.pow(0.85, dt2 * 60)); const lv = reduced ? 0.08 : sm; const lvq = Math.round(lv * 100); if (lvq !== draw.lvq) { draw.lvq = lvq; $("pLevel").style.transform = `scaleX(${lvq / 100})`; }
     if (G3.ready) { G3.frame(s, lv); drawMini(t); drawRadar(t); requestAnimationFrame(draw); return; }
     const acc = s === "listening" ? "89,242,176" : s === "tool" || s === "tap" ? "255,179,71" : RED;
     const spin = reduced ? 0 : (s === "thinking" || s === "tool" ? 2 : s === "idle" ? 0.25 : 0.8);
