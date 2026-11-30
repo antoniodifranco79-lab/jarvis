@@ -462,6 +462,8 @@ body.g3d .orb canvas { opacity: 0; }
       execute: ({ fact }) => { S.facts.push(String(fact)); save(); return "saved"; } },
     { name: "set_student_name", description: "Store the student's first name when they tell you.", inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
       execute: ({ name }) => { S.name = String(name).trim().slice(0, 40); save(); return "ok"; } },
+    { name: "add_flashcards", description: "Save MANY flashcards in one call (prefer this over add_flashcard whenever there are 2 or more). Each card: short question front, short exact answer back.", inputSchema: { type: "object", properties: { deck: { type: "string", description: "subject, e.g. storia" }, cards: { type: "array", items: { type: "object", properties: { front: { type: "string" }, back: { type: "string" } }, required: ["front", "back"] } } }, required: ["cards"] },
+      execute: ({ deck, cards }) => { let id = S.cards.reduce((m, c) => Math.max(m, c.id), 0) || 0; const d = String(deck || "generale").toLowerCase(); let n = 0; (cards || []).slice(0, 60).forEach((c) => { if (!c || !c.front || !c.back) return; S.cards.push({ id: ++id, front: String(c.front), back: String(c.back), deck: d, due: Date.now(), ease: 2.5, reps: 0, interval: 0 }); n++; }); save(); return `${n} cards saved in deck ${d}`; } },
     { name: "add_flashcard", description: "Save a flashcard for spaced repetition. Do it unprompted when a definition, date, formula or key idea is worth memorising. Short question on the front, short exact answer on the back.", inputSchema: { type: "object", properties: { front: { type: "string" }, back: { type: "string" }, deck: { type: "string", description: "subject, e.g. storia" } }, required: ["front", "back"] },
       execute: ({ front, back, deck }) => { const id = (S.cards.reduce((m, c) => Math.max(m, c.id), 0) || 0) + 1; S.cards.push({ id, front: String(front), back: String(back), deck: String(deck || "generale").toLowerCase(), due: Date.now(), ease: 2.5, reps: 0, interval: 0 }); save(); return `card #${id} saved`; } },
     { name: "due_flashcards", description: "Flashcards due for review now. Ask the fronts aloud ONE at a time, wait for the answer, never reveal the back first, then call grade_flashcard.", inputSchema: { type: "object", properties: { deck: { type: "string" } } },
@@ -549,6 +551,7 @@ Quick replies: end most turns by calling suggest_replies with 2-4 short options 
 Maths on the board: in show_notes, show_steps, show_quiz, show_table and show_cloze write formulas in LaTeX between $...$ (inline) or $$...$$ (display); they are typeset properly. In speech keep formulas in words.
 Progress: show_progress opens the progress dashboard (14 days of study, accuracy by subject, flashcard memory, exam readiness).
 Continuity: this conversation is kept between visits; when the student comes back, pick up where you left off if it makes sense. A note "[On the board now: ...]" tells you what the student is looking at.
+Big tasks: you can do anything the student asks, including long multi-part work (explain + map + flashcards + quiz + plan). Work efficiently: call several independent tools in the same round, use add_flashcards for many cards at once, keep tool inputs complete. If work remains when you must stop, end your reply with the token ${CONTINUE_TOKEN} and you will be called again to continue; never claim something is done before its tool has run.
 Board: use it generously. show_diagram for concept maps, process flows, causal chains and timelines; flowcharts (flowchart LR/TD with A["label"] --> B["label"]) are shown to the student as interactive 3D concept maps, so prefer them for concept maps; show_notes for structured summaries (definitions, theorems, key passages, formulas written in words or plain notation); show_table for comparisons. After drawing, say one sentence about it, don't read it out.
 Vision: the student may send photos of pages, exercises, graphs or handwritten work. Read carefully, state in one line what you see, then work: for exercises, ask them to attempt first and guide step by step; for their work, correct it rigorously.
 Speech: your words are read aloud. Plain prose only: no markdown, lists, emoji or symbols. Usually one to three sentences, then hand the turn back. Say formulas in words. Reply in ${it() ? "Italian (use tu, natural adult register)" : "English"} unless they clearly speak another language.
@@ -1048,6 +1051,34 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
 
   // ---------------------------------------------------------------- the brain (Claude, through this page)
   const sentenceSplit = /^(.+?[.!?…])(\s+)/s;
+  // Only the tools a request needs go to Claude: every tool's schema is re-read on every round, the
+  // platform caps how many one call may offer, and fewer tools mean faster, steadier answers.
+  const CORE_TOOLS = ["remember", "set_student_name", "show_notes", "show_diagram", "show_quiz", "add_flashcards", "log_mistake", "suggest_replies", "calculate"];
+  const TOOL_ROUTES = [
+    [/flash|carte|carta|ripass|memoriz|ricordar/i, ["add_flashcard", "due_flashcards", "grade_flashcard", "start_flashcard_review"]],
+    [/esam|verific|compit|interrogazion|piano|programm|settiman|calendar|scadenz|maturit/i, ["add_exam", "remove_exam", "show_study_plan", "set_study_mode"]],
+    [/pomodoro|timer|minut|sessione|concentr|studiamo per|pausa|ora di/i, ["start_study_session", "stop_study_session", "set_timer", "focus_sound"]],
+    [/calcol|equazion|derivat|integral|funzion|grafic|formul|risolv|problem|fisic|matemat|geometr|statistic|probabil|limite|vettor|matric|\d\s*[-+*\/^=]\s*\d/i, ["show_plot", "show_steps", "show_cloze"]],
+    [/appunt|material|pdf|file|libro|capitol|caricat|leggi|dispens|foto/i, ["list_materials", "read_material", "read_aloud"]],
+    [/progress|come sto|statistic|andando|risultat|quanto ho studiato|serie|obiettiv/i, ["study_stats", "show_progress", "weak_spots", "set_daily_goal"]],
+    [/modalit|interroga|feynman|lingua|ingles|frances|spagnol|tedesc|lampo|conversazion/i, ["set_study_mode"]],
+    [/suono|pioggia|rumore|musica|silenzio/i, ["focus_sound"]],
+    [/voce|voci/i, ["change_voice"]],
+    [/confront|differenz|tabella|\bvs\b|rispetto a|paragon/i, ["show_table"]],
+    [/complet|eserciz|riempi|lacun/i, ["show_cloze", "show_steps"]],
+    [/riassunt|diario|sessione|oggi ho|abbiamo fatto/i, ["save_session_summary"]],
+    [/error|sbagli|debol|difficolt/i, ["weak_spots"]],
+    [/quiz|test|domand|verificami|interrogami/i, ["record_quiz"]],
+  ];
+  const pickTools = (text, all, max) => {
+    const names = new Set(CORE_TOOLS); const t = String(text || "");
+    TOOL_ROUTES.forEach(([re, ts]) => { if (re.test(t)) ts.forEach((n) => names.add(n)); });
+    if (t.length > 260 || /\b(e poi|inoltre|anche|tutto|completo|tutti)\b/i.test(t)) ["show_table", "show_steps", "show_plot", "add_exam", "show_study_plan", "due_flashcards", "read_material", "list_materials"].forEach((n) => names.add(n));
+    const rank = (x) => (CORE_TOOLS.includes(x.name) ? 0 : 1); // the essentials first, so a cap never drops them
+    let list = all.filter((x) => names.has(x.name)).sort((a, b) => rank(a) - rank(b)); if (max && list.length > max) list = list.slice(0, max); return list;
+  };
+  const CONTINUE_TOKEN = "⟨continua⟩";
+
   const ask = async (text) => {
     text = (text || "").trim(); if (!text) return;
     if (app.busy) { app.queue = text; $("heard").textContent = T("in coda › ", "queued › ") + text; return; }
@@ -1074,8 +1105,20 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       const imgs = pendingImages; pendingImages = [];
       let imageOpt = {};
       if (imgs.length && lvl < 2) { try { const lim = await app.sample.limits(); if (lim && lim.images) imageOpt = { images: imgs.slice(0, 5) }; else $("heard").textContent = T("(qui non posso vedere le foto: incolla il testo)", "(I can't see photos here: paste the text)"); } catch {} }
-      const res = await app.sample(messages, { ...power, ...imageOpt, ...(lvl >= 2 ? {} : { tools: wrapped }), signal: app.abort.signal, cache: false, onText: ({ text }) => { if (!text || text === "Thinking...") return; full = text; $("line").textContent = text; flushSentences(false); } });
-      full = (res && res.text) || full; $("line").textContent = full; flushSentences(true);
+      let maxTools = 0; try { const lim = await app.sample.limits(); maxTools = (lim && lim.tools && lim.tools.maxCount) || 0; } catch {}
+      const toolSet = lvl >= 2 ? [] : lvl === 1 ? wrapped.filter((x) => CORE_TOOLS.includes(x.name)) : pickTools(text + " " + (bctx || ""), wrapped, maxTools);
+      const clean = (t) => String(t || "").split(CONTINUE_TOKEN).join("").replace(/\s+$/, "");
+      // a big task is worked through in several calls: Claude ends with the continue token, or the answer was cut short
+      let res = null, prevText = "", convo = messages.slice();
+      for (let part = 0; part < 5; part++) {
+        res = await app.sample(convo, { ...power, ...(part === 0 ? imageOpt : {}), ...(toolSet.length ? { tools: toolSet } : {}), signal: app.abort.signal, ...(toolSet.length ? {} : { cache: false }), onText: ({ text }) => { if (!text || text === "Thinking...") return; full = clean(prevText + (prevText ? "\n\n" : "") + text); $("line").textContent = full; flushSentences(false); } });
+        const piece = (res && res.text) || ""; full = clean(prevText + (prevText ? "\n\n" : "") + piece);
+        const more = (res && res.truncated) || piece.includes(CONTINUE_TOKEN);
+        if (!more || app.abort.signal.aborted) break;
+        prevText = full; setState("thinking", T(`continuo il lavoro · parte ${part + 2}`, `continuing · part ${part + 2}`));
+        convo = [...convo, { role: "assistant", content: clean(piece) || "…" }, { role: "user", content: "[Continue the same task exactly where you stopped. Do not repeat what is already done; finish the remaining parts, then stop.]" }];
+      }
+      $("line").textContent = full; flushSentences(true);
       history.push({ role: "assistant", content: full || "…" }); app.retried = false; save();
       if (res && res.modelTierApplied) $("pCore").textContent = (window.claude.brainName ? window.claude.brainName() : "Claude") + " · " + T(res.modelTierApplied === "complex" ? "massima potenza" : "modalità rapida", res.modelTierApplied === "complex" ? "maximum power" : "fast mode");
       if (!spokenUpTo && !pendingLines) setState(dictActive ? "listening" : "idle");
