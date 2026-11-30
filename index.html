@@ -254,7 +254,7 @@ button:active, .btn:active, .chip:active { transform: scale(.96); }
 
 <div class="app">
   <header>
-    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small></div>
+    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">2.0</span></div>
     <div class="chips">
       <button class="chip" type="button" id="libChip" title="Libreria funzioni (Ctrl+K)">funzioni</button>
       <button class="chip" type="button" id="soundChip" title="Suoni per la concentrazione">suono · off</button>
@@ -405,8 +405,8 @@ button:active, .btn:active, .chip:active { transform: scale(.96); }
   const save = () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      S.log = S.log.slice(-400); S.facts = S.facts.slice(-60); S.board = S.board.slice(-40); S.mistakes = S.mistakes.slice(-300); S.journal = S.journal.slice(-120); S.materials = S.materials.slice(-30).map((m) => ({ ...m, text: String(m.text || "").slice(0, 25000) }));
-      S.chat = history.slice(-30).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) }));
+      S.log = S.log.slice(-400); S.facts = S.facts.slice(-150); S.board = S.board.slice(-40); S.mistakes = S.mistakes.slice(-300); S.journal = S.journal.slice(-120); S.materials = S.materials.slice(-30).map((m) => ({ ...m, text: String(m.text || "").slice(0, 25000) }));
+      S.chat = history.slice(-50).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) }));
       const keep = { ...S, board: S.board.filter((b) => !b.ephemeral) }; // the flip-card review is never stored
       local.set(keep);
       if (docRef) docRef.set({ json: JSON.stringify(keep) }).catch(() => {});
@@ -521,8 +521,18 @@ button:active, .btn:active, .chip:active { transform: scale(.96); }
       execute: ({ subject, date, topics }) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error("date must be YYYY-MM-DD"); const id = (S.exams.reduce((m, e) => Math.max(m, e.id), 0) || 0) + 1; S.exams.push({ id, subject: String(subject), date: String(date), topics: (topics || []).map(String) }); S.exams.sort((a, b) => a.date.localeCompare(b.date)); save(); return `exam #${id} saved: ${subject} on ${date}, ${daysTo(date)} days left`; } },
     { name: "remove_exam", description: "Delete an exam (passed, cancelled or wrong).", inputSchema: { type: "object", properties: { id: { type: "integer" } }, required: ["id"] },
       execute: ({ id }) => { const n = S.exams.length; S.exams = S.exams.filter((e) => e.id !== Number(id)); save(); if (S.exams.length === n) throw new Error("no such exam"); return "removed"; } },
-    { name: "show_study_plan", description: "Show a day-by-day study plan up to an exam on the board (topics spread over the days, review days, a mock test near the end). Build it backwards from the exam date, realistic for the student's time.", inputSchema: { type: "object", properties: { title: { type: "string" }, days: { type: "array", items: { type: "object", properties: { date: { type: "string" }, focus: { type: "string" }, tasks: { type: "string" } }, required: ["date", "focus", "tasks"] } } }, required: ["title", "days"] },
-      execute: async ({ title, days }) => { await pushBoard({ type: "table", title: String(title), columns: [T("Giorno", "Day"), T("Argomento", "Focus"), T("Attività", "Tasks")], rows: (days || []).map((d) => [fmtDay(d.date), String(d.focus), String(d.tasks)]) }); return "plan shown on the board"; } },
+    { name: "show_study_plan", description: "Show a day-by-day study plan up to an exam on the board (topics spread over the days, review days, a mock test near the end). Build it backwards from the exam date, realistic for the student's time.", inputSchema: { type: "object", properties: { title: { type: "string" }, days: { type: "array", items: { type: "object", properties: { date: { type: "string" }, focus: { type: "string" }, tasks: { type: "string" } }, required: ["date", "focus", "tasks"] } }, remind_at: { type: "string", description: "Optional HH:MM: also ring and message them every day at this time to do the day's session" } }, required: ["title", "days"] },
+      execute: async ({ title, days, remind_at }) => {
+        S.plan = { title: String(title), days: (days || []).slice(0, 120).map((d) => ({ date: String(d.date).slice(0, 10), focus: String(d.focus).slice(0, 120), tasks: String(d.tasks).slice(0, 300), done: false })) }; save();
+        await pushBoard({ type: "table", title: String(title), columns: [T("Giorno", "Day"), T("Argomento", "Focus"), T("Attività", "Tasks")], rows: S.plan.days.map((d) => [fmtDay(d.date), d.focus, d.tasks]) });
+        let reminder = "none";
+        if (/^\d{1,2}:\d{2}$/.test(String(remind_at || ""))) { try { const [h, m] = String(remind_at).split(":").map(Number); const d = new Date(); d.setHours(h, m, 0, 0); if (d.getTime() < Date.now() + 60000) d.setDate(d.getDate() + 1);
+          const r = await scheduleReminder({ message: T(`Piano "${title}": è ora della sessione di oggi. Apri Aurora e dimmi "cosa studio oggi".`, `Plan "${title}": time for today's session. Open Aurora and ask "what do I study today".`), when: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(h)}:${pad2(m)}`, repeat: "daily", call: true }); reminder = "daily at " + remind_at + " (" + r.id + ")"; } catch (e) { reminder = "could not schedule: " + e.message; } }
+        return { shown: true, saved_as_current_plan: true, daily_reminder: reminder }; } },
+    { name: "plan_today", description: "Today's session from the saved study plan, and mark days done. Use for 'cosa studio oggi', 'a che punto sono col piano', or when a session ends.", inputSchema: { type: "object", properties: { mark_done: { type: "string", description: "Optional YYYY-MM-DD to mark as done" } } },
+      execute: ({ mark_done }) => { if (!S.plan) return { plan: null, note: "no plan saved yet: build one with show_study_plan" }; if (mark_done) { const d = S.plan.days.find((x) => x.date === String(mark_done)); if (d) { d.done = true; save(); } }
+        const t = today(); const cur = S.plan.days.find((x) => x.date === t) || null; const late = S.plan.days.filter((x) => x.date < t && !x.done).slice(0, 5); const next = S.plan.days.filter((x) => x.date > t).slice(0, 3);
+        return { plan: S.plan.title, today: cur, behind: late, next, done: S.plan.days.filter((x) => x.done).length, total: S.plan.days.length }; } },
     { name: "show_quiz", description: "Show an interactive multiple-choice quiz on the board (3-10 questions, 4 options each, one correct, with a short explanation). The student taps answers; the score is saved automatically and reported back to you on their next message. Use it for quick checks, exam drills and after explaining a topic.", inputSchema: { type: "object", properties: { title: { type: "string" }, subject: { type: "string" }, questions: { type: "array", items: { type: "object", properties: { q: { type: "string" }, options: { type: "array", items: { type: "string" } }, answer: { type: "integer", description: "index of the correct option, from 0" }, why: { type: "string" } }, required: ["q", "options", "answer"] } } }, required: ["title", "questions"] },
       execute: async ({ title, subject, questions }) => { await pushBoard({ type: "quiz", title: String(title), subject: String(subject || title).toLowerCase(), questions: (questions || []).map((x) => ({ q: String(x.q), options: (x.options || []).map(String), answer: Number(x.answer) || 0, why: String(x.why || "") })), picks: {} }); return "quiz shown; wait for the student to answer on the board"; } },
     { name: "start_flashcard_review", description: "Open the visual flashcard review on the board (cards flip with a tap, the student grades themselves). Use it when they want to review silently or on their own.", inputSchema: { type: "object", properties: { deck: { type: "string" } } },
@@ -584,11 +594,11 @@ ${call ? `2. CHIAMATA TELEGRAM: aspetta 70 secondi dopo il messaggio, poi esegui
 curl -s --max-time 120 -G "https://api.callmebot.com/start.php" --data-urlencode "user=${tgUser()}" --data-urlencode "text=${message}" --data-urlencode "lang=${it() ? "it-IT-Standard-A" : "en-US-Standard-C"}" --data-urlencode "rpt=2" --data-urlencode "cc=missed"
 Se la risposta contiene "FLOOD", "ERROR" o "within 65 seconds", aspetta 75 secondi e riprova, al massimo 3 tentativi.
 3.` : "2."} La tua risposta finale è la notifica che arriva sul telefono: scrivi solo una riga, "⏰ ${message}", e tra parentesi se il messaggio${call ? " e la chiamata sono partiti" : " è partito"}.`;
-  const pad = (n) => String(n).padStart(2, "0");
+  const pad2 = (n) => String(n).padStart(2, "0");
   const scheduleReminder = async ({ message, when, repeat = "none", days, call = true }) => {
     message = clean(message, 200); if (!message) throw new Error("message is required");
     const d = new Date(String(when || "")); if (isNaN(d)) throw new Error("when must be a local date-time like 2026-12-01T17:30");
-    const local = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+    const local = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:00`;
     const input = { name: `Aurora: ${message.slice(0, 48)}`, prompt: reminderPrompt(message, call !== false), environment_id: ENV_ID, create_new_session_on_fire: true, initiation: "human_request", notifications: { push: true } };
     const dow = { none: null, daily: "*", weekdays: "1-5", weekend: "0,6", weekly: String(d.getDay()) }[repeat] ?? "*";
     if (repeat === "none") { if (d.getTime() < Date.now() + 60000) throw new Error("that time has already passed: pick a time at least a minute from now"); input.run_once_at = `${local}[${TZ}]`; }
@@ -610,7 +620,7 @@ Se la risposta contiene "FLOOD", "ERROR" o "within 65 seconds", aspetta 75 secon
   tools.push(
     { name: "schedule_reminder", description: "Schedule a reminder that reaches the student even with Aurora closed: a Telegram message, an optional Telegram phone call, and a Claude app notification. Use it whenever they ask to be reminded, called, notified or woken at a time, once or repeating. 'when' is their LOCAL date-time (YYYY-MM-DDTHH:MM), computed from 'Now' in your instructions. repeat: none | daily | weekdays | weekend | weekly. Confirm the time aloud afterwards.", inputSchema: { type: "object", properties: { message: { type: "string", description: "Short reminder text in the student's language, e.g. 'È ora di ripassare storia: 25 minuti.'" }, when: { type: "string" }, repeat: { type: "string", enum: ["none", "daily", "weekdays", "weekend", "weekly"] }, days: { type: "string", description: "Optional cron day-of-week list, e.g. '1,3,5' for Mon/Wed/Fri" }, call: { type: "boolean", description: "Also ring them on Telegram (default true)" } }, required: ["message", "when"] }, execute: scheduleReminder },
     { name: "notify_me_now", description: "Send the student a Telegram message (and optionally a call and a Claude app notification) in about two minutes. Use for 'mandami un messaggio', 'prova la notifica', or to send them something to keep.", inputSchema: { type: "object", properties: { message: { type: "string" }, call: { type: "boolean" } }, required: ["message"] },
-      execute: ({ message, call = false }) => { const d = new Date(Date.now() + 120000); return scheduleReminder({ message, when: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`, repeat: "none", call }); } },
+      execute: ({ message, call = false }) => { const d = new Date(Date.now() + 120000); return scheduleReminder({ message, when: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`, repeat: "none", call }); } },
     { name: "list_reminders", description: "List the active reminders Aurora has scheduled (id, name, schedule, next run).", inputSchema: { type: "object", properties: {} }, execute: listReminders },
     { name: "cancel_reminder", description: "Turn off one of Aurora's reminders by id (from list_reminders).", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, execute: cancelReminder },
   );
@@ -685,6 +695,10 @@ Answer with JSON only: {"name": "short-kebab-name", "title": "Titolo breve in it
   };
   tools.push(
     { name: "improve_aurora", description: "Improve or change Aurora herself: add a new feature or tool, change the design, colors, layout or animations, add panels or buttons, change her behaviour, method, tone or habits, fix something the student dislikes. Describe the change completely in 'request'. The extension is written, tested, installed and kept at once. Use it whenever the student asks to modify, improve or add something to Aurora; you may also propose improvements you notice they would benefit from, and install them once they agree.", inputSchema: { type: "object", properties: { request: { type: "string", description: "The full change to make, with every detail the student gave" } }, required: ["request"] }, execute: improveAurora },
+    { name: "self_review", description: "Review how the student actually uses Aurora (study time, accuracy, weak topics, features used and never used, installed extensions) to propose two or three concrete upgrades to herself. Use when they ask how to improve Aurora, or about once a week at the end of a session; install the ones they accept with improve_aurora.", inputSchema: { type: "object", properties: {} },
+      execute: () => { const days = new Set(S.log.map((l) => l.day)); const kinds = {}; S.log.forEach((l) => { kinds[l.kind] = (kinds[l.kind] || 0) + 1; });
+        const q = S.log.filter((l) => l.kind === "quiz" && l.n); const acc = q.length ? Math.round(100 * q.reduce((a, l) => a + l.ok, 0) / q.reduce((a, l) => a + l.n, 0)) : null;
+        return { active_days: days.size, streak: streak(), activity_counts: kinds, quiz_accuracy_pct: acc, weak_spots: weakList().slice(0, 5).map((w) => w.subject + " · " + w.topic), flashcards: S.cards.length, due_now: due().length, exams: S.exams.map((e) => e.subject + " " + e.date), has_plan: !!S.plan, reminders: (S.reminders || []).length, extensions: (S.ext || []).map((x) => x.title + (x.on === false ? " (off)" : "")), materials: S.materials.length }; } },
     { name: "list_improvements", description: "List the extensions Aurora has installed in herself (name, on/off, what each does).", inputSchema: { type: "object", properties: {} }, execute: () => (S.ext || []).map((x) => ({ name: x.name, title: x.title, on: x.on !== false, description: x.description })) },
     { name: "toggle_improvement", description: "Turn one of Aurora's own extensions off or back on, or delete it. To undo a change the student does not like, turn it off.", inputSchema: { type: "object", properties: { name: { type: "string" }, action: { type: "string", enum: ["off", "on", "delete"] } }, required: ["name", "action"] },
       execute: ({ name, action }) => { const x = (S.ext || []).find((y) => y.name === name || y.title === name); if (!x) throw new Error("no extension with that name"); unloadExt(x.id);
@@ -704,6 +718,7 @@ Other tools: show_quiz for interactive multiple-choice checks on the board (resu
 Quick replies: end most turns by calling suggest_replies with 2-4 short options the student is likely to tap next (under 6 words each, in their language); never say them aloud.
 Maths on the board: in show_notes, show_steps, show_quiz, show_table and show_cloze write formulas in LaTeX between $...$ (inline) or $$...$$ (display); they are typeset properly. In speech keep formulas in words.
 Reminders: schedule_reminder / notify_me_now send a Telegram message, a Telegram call and a Claude app notification even when Aurora is closed; use them whenever they ask to be reminded, called or notified, and offer them for study plans.
+Study plans: when you build one with show_study_plan, offer remind_at so they get a daily call and message; at the start of a session check plan_today.
 Self-improvement: you can change yourself with improve_aurora (features, tools, design, panels, behaviour, method, voice habits): when they ask for any change to Aurora, do it with that tool, then tell them what changed. Undo with toggle_improvement.
 Progress: show_progress opens the progress dashboard (14 days of study, accuracy by subject, flashcard memory, exam readiness).
 Continuity: this conversation is kept between visits; when the student comes back, pick up where you left off if it makes sense. A note "[On the board now: ...]" tells you what the student is looking at.
@@ -712,7 +727,8 @@ Board: use it generously. show_diagram for concept maps, process flows, causal c
 Vision: the student may send photos of pages, exercises, graphs or handwritten work. Read carefully, state in one line what you see, then work: for exercises, ask them to attempt first and guide step by step; for their work, correct it rigorously.
 Speech: your words are read aloud. Plain prose only: no markdown, lists, emoji or symbols. Usually one to three sentences, then hand the turn back. Say formulas in words. Reply in ${it() ? "Italian (use tu, natural adult register)" : "English"} unless they clearly speak another language.
 Now: ${new Date().toLocaleString(it() ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.
-What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}. Materials uploaded: ${S.materials.length ? S.materials.map((m) => `#${m.id} ${m.name}`).join(", ") : "none"}. Flashcards: ${S.cards.length} total, ${due().length} due. Study streak: ${streak()} day(s). Board items: ${S.board.length}.${extPersona()}`;
+What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}. Materials uploaded: ${S.materials.length ? S.materials.map((m) => `#${m.id} ${m.name}`).join(", ") : "none"}. Flashcards: ${S.cards.length} total, ${due().length} due. Study streak: ${streak()} day(s). Board items: ${S.board.length}.${S.plan ? ` Current study plan: "${S.plan.title}", ${S.plan.days.filter((d) => d.done).length}/${S.plan.days.length} days done; today: ${(S.plan.days.find((d) => d.date === today()) || { focus: "no session" }).focus}.` : ""}
+Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
 
   // ---------------------------------------------------------------- voice out
   const synth = window.speechSynthesis;
@@ -1238,7 +1254,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const sentenceSplit = /^(.+?[.!?…])(\s+)/s;
   // Only the tools a request needs go to Claude: every tool's schema is re-read on every round, the
   // platform caps how many one call may offer, and fewer tools mean faster, steadier answers.
-  const CORE_TOOLS = ["remember", "set_student_name", "show_notes", "show_diagram", "show_quiz", "add_flashcards", "log_mistake", "suggest_replies", "calculate"];
+  const CORE_TOOLS = ["plan_today", "remember", "set_student_name", "show_notes", "show_diagram", "show_quiz", "add_flashcards", "log_mistake", "suggest_replies", "calculate"];
   const TOOL_ROUTES = [
     [/flash|carte|carta|ripass|memoriz|ricordar/i, ["add_flashcard", "due_flashcards", "grade_flashcard", "start_flashcard_review"]],
     [/esam|verific|compit|interrogazion|piano|programm|settiman|calendar|scadenz|maturit/i, ["add_exam", "remove_exam", "show_study_plan", "set_study_mode"]],
@@ -1250,7 +1266,8 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     [/suono|pioggia|rumore|musica|silenzio/i, ["focus_sound"]],
     [/voce|voci/i, ["change_voice"]],
     [/ricord|promemoria|avvis|notific|chiamami|chiamata|sveglia|telegram|messaggio|alle \d|domani|stasera|ogni giorno/i, ["schedule_reminder", "notify_me_now", "list_reminders", "cancel_reminder"]],
-    [/aurora|miglior|modific|cambia|aggiung|funzion|design|colore|interfaccia|grafica|estension|personalizz|vorrei che|fai che|toglie|rimuov/i, ["improve_aurora", "list_improvements", "toggle_improvement"]],
+    [/aurora|miglior|modific|cambia|aggiung|funzion|design|colore|interfaccia|grafica|estension|personalizz|vorrei che|fai che|toglie|rimuov/i, ["improve_aurora", "list_improvements", "toggle_improvement", "self_review"]],
+    [/oggi|piano|programma|cosa studio|a che punto|sessione di/i, ["plan_today", "show_study_plan"]],
     [/confront|differenz|tabella|\bvs\b|rispetto a|paragon/i, ["show_table"]],
     [/complet|eserciz|riempi|lacun/i, ["show_cloze", "show_steps"]],
     [/riassunt|diario|sessione|oggi ho|abbiamo fatto/i, ["save_session_summary"]],
@@ -1266,6 +1283,14 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     let list = all.filter((x) => names.has(x.name)).sort((a, b) => rank(a) - rank(b)); if (max && list.length > max) list = list.slice(0, max); return list;
   };
   const CONTINUE_TOKEN = "⟨continua⟩";
+  // long-term memory (2.0): when the conversation grows, the oldest part is condensed into S.memory, which every turn reads
+  const condenseMemory = () => {
+    if (app.condensing || history.length < 40 || !app.sample) return; app.condensing = true;
+    const old = history.slice(0, 16), text = old.map((m) => `${m.role === "user" ? "Studente" : "Aurora"}: ${String(m.content).slice(0, 1200)}`).join("\n");
+    app.sample(`Aggiorna la memoria a lungo termine di Aurora, assistente di studio. Unisci la memoria attuale con la parte di conversazione qui sotto. Tieni solo ciò che serve nelle prossime sessioni: argomenti studiati e a che punto, difficoltà ed errori ricorrenti, preferenze di metodo, impegni, promesse fatte, risultati. Italiano, frasi brevi, massimo 2500 caratteri, nessun preambolo.\n\nMEMORIA ATTUALE:\n${S.memory || "(vuota)"}\n\nCONVERSAZIONE:\n${text}`, { cache: false })
+      .then((r) => { const m = String((r && r.text) || "").trim(); if (m.length > 40) { S.memory = m.slice(0, 3000); history = history.slice(old.length); save(); } })
+      .catch(() => {}).finally(() => { app.condensing = false; });
+  };
 
   const ask = async (text) => {
     text = (text || "").trim(); if (!text) return;
@@ -1275,7 +1300,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     if (!app.sample) { $("line").textContent = T("Per risponderti mi serve il permesso di usare Claude da questa pagina. Ricarica e consenti quando te lo chiede.", "I need permission to use Claude from this page. Reload and allow it when asked."); return; }
     app.replies = []; $("replies").hidden = true; app.busy = true; app.auto = true; hush(); $("heard").textContent = text; setState("thinking"); G3.hear(text); G3.endHear();
     const bctx = boardContext();
-    history.push({ role: "user", content: (app.quizNote ? app.quizNote + "\n" : "") + (bctx ? bctx + "\n" : "") + text }); app.quizNote = ""; history = history.slice(-24);
+    history.push({ role: "user", content: (app.quizNote ? app.quizNote + "\n" : "") + (bctx ? bctx + "\n" : "") + text }); app.quizNote = ""; history = history.slice(-44);
     while (history.length && history[0].role !== "user") history.shift(); // the transcript always opens with the student
     S.log.push({ day: today(), kind: "chat", subject: "", min: 1 }); save();
     // safe levels after a failure: 1 = no model tier or effort, shorter transcript; 2 = also no tools and no photos
@@ -1299,7 +1324,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       const clean = (t) => String(t || "").split(CONTINUE_TOKEN).join("").replace(/\s+$/, "");
       // a big task is worked through in several calls: Claude ends with the continue token, or the answer was cut short
       let res = null, prevText = "", convo = messages.slice();
-      for (let part = 0; part < 5; part++) {
+      for (let part = 0; part < 8; part++) {
         res = await app.sample(convo, { ...power, ...(part === 0 ? imageOpt : {}), ...(toolSet.length ? { tools: toolSet } : {}), signal: app.abort.signal, ...(toolSet.length ? {} : { cache: false }), onText: ({ text }) => { if (!text || text === "Thinking...") return; full = clean(prevText + (prevText ? "\n\n" : "") + text); $("line").textContent = full; flushSentences(false); } });
         const piece = (res && res.text) || ""; full = clean(prevText + (prevText ? "\n\n" : "") + piece);
         const more = (res && res.truncated) || piece.includes(CONTINUE_TOKEN);
@@ -1308,7 +1333,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
         convo = [...convo, { role: "assistant", content: clean(piece) || "…" }, { role: "user", content: "[Continue the same task exactly where you stopped. Do not repeat what is already done; finish the remaining parts, then stop.]" }];
       }
       $("line").textContent = full; flushSentences(true);
-      history.push({ role: "assistant", content: full || "…" }); EXT.after.forEach((h) => { try { h.fn(full); } catch {} }); app.retried = false; save();
+      history.push({ role: "assistant", content: full || "…" }); condenseMemory(); EXT.after.forEach((h) => { try { h.fn(full); } catch {} }); app.retried = false; save();
       if (res && res.modelTierApplied) $("pCore").textContent = (window.claude.brainName ? window.claude.brainName() : "Claude") + " · " + T(res.modelTierApplied === "complex" ? "massima potenza" : "modalità rapida", res.modelTierApplied === "complex" ? "maximum power" : "fast mode");
       if (!spokenUpTo && !pendingLines) setState(dictActive ? "listening" : "idle");
     } catch (e) {
