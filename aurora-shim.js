@@ -5,6 +5,7 @@
 // voice in uses the browser's speech recognition, voice out the device voices, data stays on the device.
 (() => {
   const KEY = "aurora.brain";
+  const CLAUDE_URL = "https://claude.ai/artifact/QTrMVBR9QqX5zX5qXpumFW";
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
   const saveCfg = (c) => { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch {} };
   let cfg = Object.assign({ provider: "gemini", geminiKey: "", geminiModel: "gemini-2.5-flash", claudeKey: "", claudeModel: "claude-sonnet-5-5" }, load());
@@ -18,6 +19,7 @@
   .brainbox input,.brainbox select{font:400 .95rem system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#eef1f3;background:rgba(238,241,243,.05);border:1px solid rgba(238,241,243,.2);padding:9px 10px;border-radius:0}
   .brainbox .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
   .brainbox button{font:500 .7rem "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;padding:9px 14px;border:1px solid rgba(238,241,243,.25);background:transparent;color:#eef1f3;cursor:pointer}
+  .brainbox .claudego{display:block;text-align:center;text-decoration:none;font:500 .78rem "IBM Plex Mono",monospace;letter-spacing:.16em;text-transform:uppercase;padding:14px;border:1px solid #ff3b2f;background:rgba(255,59,47,.22);color:#fff}
   .brainbox button.go{border-color:#ff3b2f;background:rgba(255,59,47,.15)} .brainbox .msg{font:400 .8rem "IBM Plex Mono",monospace;color:#5ef0b4;min-height:1.2em}`;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   let open = null;
@@ -26,7 +28,9 @@
     open = new Promise((done) => {
       const box = document.createElement("div"); box.className = "brainbox";
       box.innerHTML = `<form><h2>Cervello di Aurora</h2>
-        <p>${reason ? reason + " " : ""}Scegli chi risponde. <b>Gemini è gratis</b>: apri <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, accedi con Google, tocca <i>Create API key</i>, copia e incolla qui. La chiave resta solo su questo dispositivo.</p>
+        <a class="claudego" href="${CLAUDE_URL}">Usa il mio account Claude · consigliato</a>
+        <p>Apre Aurora dentro Claude: usa il tuo account e il tuo piano, alla massima potenza, senza chiavi. Serve aver fatto l'accesso a Claude in questo browser.</p>
+        <p style="border-top:1px solid rgba(238,241,243,.15);padding-top:12px">${reason ? reason + " " : ""}Oppure, per usarla senza Claude, scegli un altro cervello. <b>Gemini è gratis</b>: apri <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, accedi con Google, tocca <i>Create API key</i>, copia e incolla qui. La chiave resta solo su questo dispositivo.</p>
         <label>Cervello <select name="provider"><option value="gemini">Google Gemini · gratis</option><option value="claude">Claude · chiave Anthropic a pagamento, il più forte</option></select></label>
         <label class="g">Chiave Gemini <input name="geminiKey" autocomplete="off" placeholder="AIza…"></label>
         <label class="g">Modello Gemini <select name="geminiModel"><option value="gemini-2.5-flash">Gemini 2.5 Flash · veloce, gratis</option><option value="gemini-2.5-pro">Gemini 2.5 Pro · più forte, limiti gratis bassi</option></select></label>
@@ -46,6 +50,7 @@
     open.then(resolve);
   });
   window.auroraBrainSetup = () => setup("");
+  addEventListener("load", () => { if (!cfg.geminiKey && !cfg.claudeKey) setTimeout(() => setup(""), 1800); });
 
   // ------------------------------------------------------------ the brain: a tool-use loop over Gemini or Claude
   const err = (code, message) => Object.assign(new Error(message), { code, message });
