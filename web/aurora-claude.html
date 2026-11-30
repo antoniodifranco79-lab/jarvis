@@ -566,15 +566,24 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     if (engine() === "claude") {
       if (dictActive) app.dict.stop().catch(() => {});
       const line = { text, voice: S.settings.voice, rate: Number(S.settings.rate), language: S.settings.lang };
-      (app.tts.add ? app.tts.add([line]) : app.tts.speak(text, line)).then(done, (e) => { if (e && (e.code === "unavailable" || e.code === "not_granted")) app.tts = null; done(); });
+      (app.tts.add ? app.tts.add([line]) : app.tts.speak(text, line)).then(done, (e) => {
+        if (e && (e.code === "unavailable" || e.code === "not_granted")) app.tts = null;
+        if (e && e.code !== "viewer_stopped" && e.code !== "stopped" && synth) { deviceSay(text, done); return; }
+        done();
+      });
       return;
     }
     if (!synth) { done(); return; }
+    deviceSay(text, done);
+  };
+  const deviceSay = (text, done) => {
     speakChain = speakChain.then(() => new Promise((res) => {
       const u = new SpeechSynthesisUtterance(text); const v = deviceVoice();
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = it() ? "it-IT" : "en-US";
       u.rate = Number(S.settings.rate); u.pitch = 1; let fin = false; const end = () => { if (fin) return; fin = true; res(); done(); };
-      u.onend = end; u.onerror = end; synth.speak(u); setTimeout(() => { if (!synth.speaking && !synth.pending) end(); }, 12000 + text.length * 120);
+      u.onstart = () => { app.voiceOk = true; }; u.onend = end; u.onerror = end;
+      try { if (synth.paused) synth.resume(); } catch {}
+      synth.speak(u); setTimeout(() => { if (!synth.speaking && !synth.pending) end(); }, 12000 + text.length * 120);
     }));
   };
   const CLAUDE_VOICES = ["airy", "buttery", "rounded", "glassy"];
@@ -596,7 +605,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     muteUntil = Date.now() + 700; // let the room go quiet: never answer her own echo
     if (app.state === "speaking") setState(dictActive ? "listening" : "idle");
     // hands-free voices keep the mic open; with a Claude voice we try to reopen it (the browser may ask for a tap)
-    if (!dictActive && app.auto && !app.busy && (S.settings.auto || engine() === "claude")) startListening(false);
+    if (!dictActive && app.auto && !app.busy && (S.settings.auto || engine() === "claude" || (app.dict && app.dict.browser))) startListening(false);
     if (app.kbVoice && !app.busy) { try { $("typeInput").focus(); } catch {} }
   };
   const announce = (text) => { $("line").textContent = text; speakLine(text); };
@@ -626,11 +635,31 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
       if (app.state === "listening") setState("idle");
     });
   };
+  const browserDictation = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+    const L = { p: [], f: [], s: [] }; let rec = null, want = false, lang = "it-IT";
+    const emit = (k, v) => L[k].forEach((h) => { try { h(v); } catch {} });
+    const fail = (code) => Object.assign(new Error(code), { code });
+    return {
+      browser: true,
+      start: (o = {}) => new Promise((ok, ko) => {
+        lang = o.language || lang; want = true; let started = false;
+        const r = new SR(); rec = r; r.lang = lang; r.continuous = true; r.interimResults = true;
+        r.onstart = () => { started = true; emit("s", { state: "listening" }); ok(); };
+        r.onresult = (ev) => { for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; emit(x.isFinal ? "f" : "p", { text: x[0].transcript.trim() }); } };
+        r.onerror = (e) => { const denied = e.error === "not-allowed" || e.error === "service-not-allowed"; if (denied) want = false; if (!started) { want = false; ko(fail(denied ? "not_granted" : "no_gesture")); } };
+        r.onend = () => { if (want && rec === r) { try { r.start(); return; } catch {} } want = false; emit("s", { state: "idle", reason: "stopped" }); };
+        try { r.start(); } catch (e) { want = false; ko(fail("no_gesture")); }
+      }),
+      stop: async () => { want = false; try { rec && rec.stop(); } catch {} },
+      onPartial: (h) => { L.p.push(h); }, onFinal: (h) => { L.f.push(h); }, onState: (h) => { L.s.push(h); },
+    };
+  };
   const submitHeard = () => {
     clearTimeout(silenceTimer);
     const text = heardText.trim(); heardText = "";
     if (!text) return;
-    if (!S.settings.auto && dictActive) app.dict.stop().catch(() => {}); // one turn at a time: free the voice for Claude's tts
+    if ((!S.settings.auto || app.dict.browser) && dictActive) app.dict.stop().catch(() => {}); // one turn at a time: free the voice for Claude's tts
     ask(text);
   };
   const wireDictation = (d) => {
@@ -1233,11 +1262,12 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   };
 
   // iPhone and Safari only let a page speak after a touch: the first touch unlocks the voice and the focus sounds
-  document.addEventListener("pointerdown", () => {
-    if (app.unlocked) return; app.unlocked = true;
-    try { if (synth && !synth.speaking) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } } catch {}
+  const unlockVoice = () => {
     try { if (sndCtx && sndCtx.state === "suspended") sndCtx.resume(); } catch {}
-  }, { capture: true });
+    if (app.voiceOk || !synth || synth.speaking || pendingLines) return;
+    try { const u = new SpeechSynthesisUtterance("."); u.volume = 0.01; u.rate = 2; u.lang = it() ? "it-IT" : "en-US"; u.onstart = () => { app.voiceOk = true; }; synth.speak(u); } catch {}
+  };
+  ["touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, unlockVoice, { capture: true }));
 
   // ---------------------------------------------------------------- gestures
   $("orb").addEventListener("click", () => {
@@ -1299,8 +1329,8 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   document.addEventListener("paste", (e) => { const files = [...(e.clipboardData && e.clipboardData.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
   $("typeForm").addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(app.kbTimer); const v = $("typeInput").value; $("typeInput").value = ""; ask(v); });
   $("typeInput").addEventListener("input", () => { const v = $("typeInput").value; G3.hear(v); if (!app.kbVoice) return; clearTimeout(app.kbTimer);
-    if (v.trim().length > 2) app.kbTimer = setTimeout(() => { if (!app.kbVoice || app.busy) return; const t = $("typeInput").value; $("typeInput").value = ""; ask(t); }, 1900); });
-  $("typeInput").addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== $("typeInput")) { app.kbVoice = false; $("typeInput").placeholder = T("comando o domanda", "command or question"); if (app.state === "listening" && !dictActive) setState("idle"); } }, 300); });
+    if (v.trim().length > 2) app.kbTimer = setTimeout(() => { if (!app.kbVoice || app.busy) return; const t = $("typeInput").value; $("typeInput").value = ""; app.kbHold = true; try { $("typeInput").blur(); } catch {} app.kbHold = false; app.kbVoice = false; ask(t); }, 1900); });
+  $("typeInput").addEventListener("blur", () => { if (app.kbHold) return; setTimeout(() => { if (document.activeElement !== $("typeInput")) { app.kbVoice = false; $("typeInput").placeholder = T("comando o domanda", "command or question"); if (app.state === "listening" && !dictActive) setState("idle"); } }, 300); });
   const openSheet = (id, open) => { $(id).hidden = !open; };
   $("logBtn").onclick = () => { renderLog(); openSheet("logSheet", true); };
   $("closeLog").onclick = () => openSheet("logSheet", false);
@@ -1724,7 +1754,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   setTimeout(() => { if (S.lastBriefing !== today() && (S.exams.length || S.cards.length || S.mistakes.length || S.log.length)) { S.lastBriefing = today(); save(); showBriefing(); } else if (!S.onboarded && !S.name && !S.log.length && !S.exams.length && !S.cards.length && $("board").hidden) showWelcome(); }, 2200);
   if (window.claude && claude.use) {
     claude.use("sample").then((s) => { app.sample = s; if (!s) { $("line").textContent = T("Apri questa pagina in Claude per parlare con me.", "Open this page in Claude to talk with me."); } });
-    claude.use("dictation").then((d) => { app.dict = d; if (d) wireDictation(d); else $("hint").textContent = T("microfono non disponibile · input testuale, risposta vocale", "no microphone · text in, voice out"); });
+    claude.use("dictation").then((d) => { if (!d) d = browserDictation(); app.dict = d; if (d) wireDictation(d); else $("hint").textContent = T("microfono non disponibile · input testuale, risposta vocale", "no microphone · text in, voice out"); });
     claude.use("tts").then((t) => { app.tts = t; });
   } else {
     $("line").textContent = "Apri questa pagina in Claude per parlare con me.";
