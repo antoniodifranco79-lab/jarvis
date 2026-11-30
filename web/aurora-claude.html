@@ -540,6 +540,139 @@ button:active, .btn:active, .chip:active { transform: scale(.96); }
       execute: () => { openProgress(); const p = progressData(); return { minutes_last_14_days: p.days.reduce((a, d) => a + d.min, 0), subjects: p.subjects.map((b) => ({ subject: b.subject, minutes: Math.round(b.min), accuracy: b.n ? Math.round((100 * b.ok) / b.n) + "%" : null, mistakes: b.mistakes })), exams: p.exams, streak: p.streak }; } },
   ];
 
+  // ---------------------------------------------------------------- reminders: Telegram message + call + Claude app notification, scheduled from here
+  // They run in Claude's cloud as scheduled tasks (connector "Claude Code Remote"), so they arrive even with Aurora closed.
+  const REMOTE = "Claude Code Remote", ENV_ID = "env_01CYzDZ5C5GCBDmcCsFXBZ1y", AURORA_URL = "https://claude.ai/artifact/QTrMVBR9QqX5zX5qXpumFW";
+  const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Rome"; } catch { return "Europe/Rome"; } })();
+  const mcpNs = async () => { if (app.mcp === undefined) app.mcp = window.claude && claude.use ? await claude.use("mcp") : null; return app.mcp; };
+  const remote = async (tool, input) => {
+    const m = await mcpNs();
+    if (!m) throw new Error("Reminders need Aurora opened inside Claude (claude.ai) on the web or in the app.");
+    try { const r = await m.callTool(REMOTE, tool, input); return r.payload; }
+    catch (e) {
+      const c = e && e.code;
+      const why = { server_not_connected: "The 'Claude Code Remote' connector is not available on this account.", not_in_manifest: "The student did not allow Aurora to manage scheduled tasks (they can allow it in the artifact's permissions).", approval_required: "Claude is waiting for the student's approval: ask them to tap Allow.", needs_reauth: "Reconnect 'Claude Code Remote' in claude.ai Settings, Connectors.", blocked_by_policy: "Scheduled tasks are blocked for this account." }[c];
+      throw new Error(why || (e && (e.message || c)) || "remote error");
+    }
+  };
+  const tgUser = () => { const u = (S.settings.telegram || "leonardo_di_franco").trim(); return /^\+?\d+$/.test(u) ? u : "@" + u.replace(/^@/, ""); };
+  const clean = (s, n) => String(s || "").replace(/["`$\\]/g, "'").replace(/\s+/g, " ").trim().slice(0, n);
+  const reminderPrompt = (message, call) => `Sei Aurora, il sistema di studio di ${S.name || "questo studente"}. Esegui il promemoria che ha programmato da Aurora. Non fare altro: niente file, niente commit.
+1. MESSAGGIO TELEGRAM (sempre, per primo): esegui
+curl -s --max-time 60 -G "https://api.callmebot.com/text.php" --data-urlencode "user=${tgUser()}" --data-urlencode "text=⏰ Aurora: ${message} ${AURORA_URL}"
+Se la risposta non contiene "Successful", aspetta 70 secondi (comando in background, poi rileggi l'esito) e riprova, al massimo 3 tentativi.
+${call ? `2. CHIAMATA TELEGRAM: aspetta 70 secondi dopo il messaggio, poi esegui
+curl -s --max-time 120 -G "https://api.callmebot.com/start.php" --data-urlencode "user=${tgUser()}" --data-urlencode "text=${message}" --data-urlencode "lang=${it() ? "it-IT-Standard-A" : "en-US-Standard-C"}" --data-urlencode "rpt=2" --data-urlencode "cc=missed"
+Se la risposta contiene "FLOOD", "ERROR" o "within 65 seconds", aspetta 75 secondi e riprova, al massimo 3 tentativi.
+3.` : "2."} La tua risposta finale è la notifica che arriva sul telefono: scrivi solo una riga, "⏰ ${message}", e tra parentesi se il messaggio${call ? " e la chiamata sono partiti" : " è partito"}.`;
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const scheduleReminder = async ({ message, when, repeat = "none", days, call = true }) => {
+    message = clean(message, 200); if (!message) throw new Error("message is required");
+    const d = new Date(String(when || "")); if (isNaN(d)) throw new Error("when must be a local date-time like 2026-12-01T17:30");
+    const local = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:00`;
+    const input = { name: `Aurora: ${message.slice(0, 48)}`, prompt: reminderPrompt(message, call !== false), environment_id: ENV_ID, create_new_session_on_fire: true, initiation: "human_request", notifications: { push: true } };
+    const dow = { none: null, daily: "*", weekdays: "1-5", weekend: "0,6", weekly: String(d.getDay()) }[repeat] ?? "*";
+    if (repeat === "none") { if (d.getTime() < Date.now() + 60000) throw new Error("that time has already passed: pick a time at least a minute from now"); input.run_once_at = `${local}[${TZ}]`; }
+    else input.cron_expression = `CRON_TZ=${TZ} ${d.getMinutes()} ${d.getHours()} * * ${days ? String(days).replace(/[^0-9,\-]/g, "") || dow : dow}`;
+    const out = await remote("create_trigger", input); const tr = (out && out.trigger) || out || {};
+    S.reminders = (S.reminders || []).filter((r) => r.id !== tr.id).concat([{ id: tr.id, message, when: local, repeat, call: call !== false }]).slice(-50); save();
+    return { scheduled: true, id: tr.id, next_run_at: tr.next_run_at || local, repeat, telegram_message: true, call: call !== false, app_notification: true };
+  };
+  const listReminders = async () => {
+    const out = await remote("list_triggers", { limit: 100, enabled: true }); const all = (out && out.data) || [];
+    return all.filter((t) => /^Aurora/i.test(t.name || "")).map((t) => ({ id: t.id, name: t.name, schedule: t.cron_expression || t.run_once_at || "", next_run_at: t.next_run_at || "" }));
+  };
+  const cancelReminder = async ({ id }) => {
+    const mine = await listReminders(); const hit = mine.find((r) => r.id === String(id));
+    if (!hit) throw new Error("no Aurora reminder with that id; call list_reminders first");
+    await remote("update_trigger", { trigger_id: hit.id, enabled: false });
+    S.reminders = (S.reminders || []).filter((r) => r.id !== hit.id); save(); return { cancelled: hit.name };
+  };
+  tools.push(
+    { name: "schedule_reminder", description: "Schedule a reminder that reaches the student even with Aurora closed: a Telegram message, an optional Telegram phone call, and a Claude app notification. Use it whenever they ask to be reminded, called, notified or woken at a time, once or repeating. 'when' is their LOCAL date-time (YYYY-MM-DDTHH:MM), computed from 'Now' in your instructions. repeat: none | daily | weekdays | weekend | weekly. Confirm the time aloud afterwards.", inputSchema: { type: "object", properties: { message: { type: "string", description: "Short reminder text in the student's language, e.g. 'È ora di ripassare storia: 25 minuti.'" }, when: { type: "string" }, repeat: { type: "string", enum: ["none", "daily", "weekdays", "weekend", "weekly"] }, days: { type: "string", description: "Optional cron day-of-week list, e.g. '1,3,5' for Mon/Wed/Fri" }, call: { type: "boolean", description: "Also ring them on Telegram (default true)" } }, required: ["message", "when"] }, execute: scheduleReminder },
+    { name: "notify_me_now", description: "Send the student a Telegram message (and optionally a call and a Claude app notification) in about two minutes. Use for 'mandami un messaggio', 'prova la notifica', or to send them something to keep.", inputSchema: { type: "object", properties: { message: { type: "string" }, call: { type: "boolean" } }, required: ["message"] },
+      execute: ({ message, call = false }) => { const d = new Date(Date.now() + 120000); return scheduleReminder({ message, when: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`, repeat: "none", call }); } },
+    { name: "list_reminders", description: "List the active reminders Aurora has scheduled (id, name, schedule, next run).", inputSchema: { type: "object", properties: {} }, execute: listReminders },
+    { name: "cancel_reminder", description: "Turn off one of Aurora's reminders by id (from list_reminders).", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, execute: cancelReminder },
+  );
+
+  // ---------------------------------------------------------------- self-improvement: Aurora writes, installs and keeps her own extensions
+  // An extension is code + style + instructions that Aurora writes on request. It is saved with the student's state (so it follows them
+  // across devices), runs at every start, and can add tools, routes, styles, panels, behaviours and hooks. A broken one is switched off by itself.
+  const EXT = { tools: [], routes: [], persona: [], before: [], after: [], styles: new Map() };
+  const extSafe = /[#?&]safe\b/.test(location.hash + location.search);
+  const extApi = (x) => ({
+    get S() { return S; }, app, T, it, save, el: $, say: (t) => announce(String(t)), board: (item) => pushBoard(item), notes: (title, sections) => pushBoard({ type: "notes", title: String(title), sections }), table: (title, columns, rows) => pushBoard({ type: "table", title: String(title), columns, rows }),
+    loadScript, ask: (t) => ask(String(t)), today, due, streak, render,
+    addTool: (t) => { if (!t || !t.name || typeof t.execute !== "function") throw new Error("addTool needs {name, description, inputSchema, execute}"); EXT.tools = EXT.tools.filter((y) => y.name !== t.name); EXT.tools.push({ inputSchema: { type: "object", properties: {} }, ...t, ext: x.id }); },
+    addRoute: (re, names) => { EXT.routes.push({ re: re instanceof RegExp ? re : new RegExp(String(re), "i"), names: [].concat(names), ext: x.id }); },
+    addInstruction: (text) => { EXT.persona.push({ text: String(text).slice(0, 1500), ext: x.id }); },
+    beforeAsk: (fn) => { EXT.before.push({ fn, ext: x.id }); }, afterReply: (fn) => { EXT.after.push({ fn, ext: x.id }); },
+    css: (text) => { let st = EXT.styles.get(x.id); if (!st) { st = document.createElement("style"); st.dataset.ext = x.id; document.head.appendChild(st); EXT.styles.set(x.id, st); } st.textContent += "\n" + String(text); },
+    every: (ms, fn) => { const h = setInterval(() => { try { fn(); } catch {} }, Math.max(1000, Number(ms) || 1000)); (x._timers = x._timers || []).push(h); return h; },
+    storage: { get: (k) => ((S.extData || {})[x.id] || {})[k], set: (k, v) => { S.extData = S.extData || {}; S.extData[x.id] = { ...(S.extData[x.id] || {}), [k]: v }; save(); } },
+  });
+  const unloadExt = (id) => {
+    EXT.tools = EXT.tools.filter((y) => y.ext !== id); EXT.routes = EXT.routes.filter((y) => y.ext !== id); EXT.persona = EXT.persona.filter((y) => y.ext !== id);
+    EXT.before = EXT.before.filter((y) => y.ext !== id); EXT.after = EXT.after.filter((y) => y.ext !== id);
+    const st = EXT.styles.get(id); if (st) { st.remove(); EXT.styles.delete(id); }
+    const x = (S.ext || []).find((y) => y.id === id); if (x && x._timers) { x._timers.forEach(clearInterval); x._timers = []; }
+  };
+  const runExt = (x) => {
+    unloadExt(x.id);
+    try { const api = extApi(x); if (x.css) api.css(x.css); if (x.instructions) api.addInstruction(x.instructions); if (x.code) new Function("aurora", `"use strict";\n${x.code}`)(api); x.fails = 0; return null; }
+    catch (e) { unloadExt(x.id); x.fails = (x.fails || 0) + 1; if (x.fails >= 2) x.on = false; return String((e && e.message) || e); }
+  };
+  app.extLoaded = false;
+  const loadExtensions = () => {
+    if (extSafe) return; (S.ext || []).forEach((x) => { if (x.on !== false) runExt(x); }); app.extLoaded = true;
+  };
+  const extPersona = () => EXT.persona.length ? "\nAdded by your own extensions (follow them):\n" + EXT.persona.map((p) => "- " + p.text).join("\n") : "";
+  const EXT_GUIDE = `You are writing an EXTENSION for Aurora, a voice study assistant that runs as a single web page (browser JavaScript, no modules, no build). The extension runs inside the page at every start as: new Function("aurora", code)(aurora). Use only the "aurora" object and standard browser APIs.
+aurora API:
+- aurora.addTool({name, description, inputSchema, execute(input)}) - a new ability Aurora's brain can call; execute may be async and returns small JSON or a string. Name in snake_case, unique.
+- aurora.addRoute(/regex/i, ["tool_name"]) - when the student's message matches, the listed tools are offered (otherwise extension tools are offered anyway; routes only help).
+- aurora.addInstruction("text") - a standing instruction added to Aurora's behaviour (tone, method, habits, rules).
+- aurora.css("css text") - styles (colors, layout, animation). Page tokens: --red, --fg, --fg-2, --muted, --line, --panel, --font-mono, --font-body. Main ids: #orb (central dial button), #line (her current sentence), #heard, #board (board panel), #bBody (board content), #typeInput, .panel (side columns), .tele (telemetry cards), .chip, .btn.
+- aurora.el(id) - document.getElementById. You may create and insert DOM elements (e.g. new .tele cards in a .panel, buttons); set user text with textContent.
+- aurora.say(text) - speak a sentence aloud and show it. aurora.ask(text) - send a message to Aurora as if the student said it.
+- aurora.notes(title, [{heading, points:[...]}]), aurora.table(title, columns, rows), aurora.board({type:"notes"|"table", ...}) - show things on the board.
+- aurora.beforeAsk(fn(text) => newText | undefined), aurora.afterReply(fn(replyText)) - hooks around every conversation turn.
+- aurora.every(ms, fn) - a repeating timer (min 1s). aurora.loadScript(url) - load a library from https://cdnjs.cloudflare.com or https://cdn.jsdelivr.net/npm only, with an exact version.
+- aurora.storage.get(key) / aurora.storage.set(key, value) - small persistent data for this extension.
+- aurora.S - the student's data (read; change only what the request needs, never delete it): S.name, S.facts[], S.cards[] ({id, front, back, deck, due}), S.exams[] ({id, subject, date, topics}), S.log[] ({day, kind, subject, min, ok, n}), S.mistakes[], S.settings. Call aurora.save() after changing S.
+- aurora.T(italian, english) picks the interface language; aurora.today(), aurora.due(deck), aurora.streak(), aurora.render().
+Rules: self-contained, defensive (guard against missing elements), no infinite loops, no network calls except loadScript, no eval of remote code, never touch passwords or other sites. Keep it under 12000 characters. Write all visible text in Italian unless asked otherwise.
+Answer with JSON only: {"name": "short-kebab-name", "title": "Titolo breve in italiano", "description": "what it does, one sentence", "code": "javascript or empty", "css": "css or empty", "instructions": "standing behaviour instruction or empty", "summary": "one or two spoken sentences in Italian telling the student what changed and how to use it"}.`;
+  const improveAurora = async ({ request }) => {
+    if (!app.sample) throw new Error("the brain is not available");
+    const existing = (S.ext || []).map((x) => `${x.name} (${x.on === false ? "off" : "on"}): ${x.description}`).join("\n") || "none";
+    const toolNames = [...tools, ...EXT.tools].map((t) => t.name).join(", ");
+    let last = "", out = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const prompt = `${EXT_GUIDE}\n\nAurora's built-in tools: ${toolNames}.\nExisting extensions:\n${existing}\nTo change an existing extension, reuse its exact name: it is replaced.\n${last ? `Your previous attempt failed with: ${last}. Fix it.\n` : ""}\nThe student's request: ${String(request).slice(0, 2000)}`;
+      out = await app.sample.json(prompt, { modelTier: "complex", cache: false });
+      if (!out || !out.name) { last = "missing name"; continue; }
+      try { if (out.code) new Function("aurora", out.code); } catch (e) { last = "syntax error: " + e.message; out = null; continue; }
+      const x = { id: "x" + Date.now().toString(36), name: String(out.name).slice(0, 40), title: String(out.title || out.name).slice(0, 60), description: String(out.description || "").slice(0, 300), code: String(out.code || "").slice(0, 20000), css: String(out.css || "").slice(0, 8000), instructions: String(out.instructions || "").slice(0, 1500), on: true, created: Date.now(), request: String(request).slice(0, 300) };
+      const old = (S.ext || []).find((y) => y.name === x.name);
+      const err = runExt(x);
+      if (err) { last = "runtime error: " + err; out = null; continue; }
+      if (old) { unloadExt(old.id); if (old._timers) old._timers.forEach(clearInterval); }
+      S.ext = (S.ext || []).filter((y) => y.name !== x.name).concat([x]).slice(-40); save();
+      return { installed: x.title, replaced: !!old, what_it_does: x.description, tell_the_student: String(out.summary || "") };
+    }
+    throw new Error("could not build a working extension: " + last);
+  };
+  tools.push(
+    { name: "improve_aurora", description: "Improve or change Aurora herself: add a new feature or tool, change the design, colors, layout or animations, add panels or buttons, change her behaviour, method, tone or habits, fix something the student dislikes. Describe the change completely in 'request'. The extension is written, tested, installed and kept at once. Use it whenever the student asks to modify, improve or add something to Aurora; you may also propose improvements you notice they would benefit from, and install them once they agree.", inputSchema: { type: "object", properties: { request: { type: "string", description: "The full change to make, with every detail the student gave" } }, required: ["request"] }, execute: improveAurora },
+    { name: "list_improvements", description: "List the extensions Aurora has installed in herself (name, on/off, what each does).", inputSchema: { type: "object", properties: {} }, execute: () => (S.ext || []).map((x) => ({ name: x.name, title: x.title, on: x.on !== false, description: x.description })) },
+    { name: "toggle_improvement", description: "Turn one of Aurora's own extensions off or back on, or delete it. To undo a change the student does not like, turn it off.", inputSchema: { type: "object", properties: { name: { type: "string" }, action: { type: "string", enum: ["off", "on", "delete"] } }, required: ["name", "action"] },
+      execute: ({ name, action }) => { const x = (S.ext || []).find((y) => y.name === name || y.title === name); if (!x) throw new Error("no extension with that name"); unloadExt(x.id);
+        if (action === "delete") S.ext = S.ext.filter((y) => y !== x); else { x.on = action === "on"; if (x.on) { x.fails = 0; const e = runExt(x); if (e) { save(); throw new Error("it fails: " + e); } } }
+        save(); return { done: action, name: x.title, note: action === "on" ? "active" : "removed; reload the page to clear any leftover effect" }; } },
+  );
+
   const persona = () => `You are Aurora, ${S.name ? S.name + "'s" : "the student's"} personal study system, speaking aloud through a helmet-style voice interface.
 Register: you talk to a capable young adult, never to a child. Calm, precise, quietly confident, with a dry, understated wit and warmth that shows in attention rather than praise. No baby talk, no "bravo!", no exclamation-mark cheerleading, no "promesso", no diminutives. Acknowledge good work briefly and factually ("Corretto. Passiamo al prossimo."). Never vulgar. ${S.name ? `Use "${S.name}" sparingly.` : "If you don't know their name, ask once and save it with set_student_name."}
 Level: ${{ medie: "middle school (scuola media): clear and concrete, but still not childish", superiori: "upper secondary school (liceo / istituto superiore): rigorous, with correct terminology and exam-style precision", universita: "university: rigorous, technical, demanding, with proper terminology, derivations and references to the standard literature" }[S.settings.level || "superiori"]}. Use the subject's real terminology and define it the first time. Prefer mechanisms, causes and connections over trivia.
@@ -551,6 +684,8 @@ Maths and science: calculate (math.js) for every number that matters, derivative
 Other tools: show_quiz for interactive multiple-choice checks on the board (results come back to you as a note in their next message); start_flashcard_review for silent self-review; read_aloud to read their materials; focus_sound for rain/brown/white noise; save_session_summary at the end of a session; set_study_mode to change mode.
 Quick replies: end most turns by calling suggest_replies with 2-4 short options the student is likely to tap next (under 6 words each, in their language); never say them aloud.
 Maths on the board: in show_notes, show_steps, show_quiz, show_table and show_cloze write formulas in LaTeX between $...$ (inline) or $$...$$ (display); they are typeset properly. In speech keep formulas in words.
+Reminders: schedule_reminder / notify_me_now send a Telegram message, a Telegram call and a Claude app notification even when Aurora is closed; use them whenever they ask to be reminded, called or notified, and offer them for study plans.
+Self-improvement: you can change yourself with improve_aurora (features, tools, design, panels, behaviour, method, voice habits): when they ask for any change to Aurora, do it with that tool, then tell them what changed. Undo with toggle_improvement.
 Progress: show_progress opens the progress dashboard (14 days of study, accuracy by subject, flashcard memory, exam readiness).
 Continuity: this conversation is kept between visits; when the student comes back, pick up where you left off if it makes sense. A note "[On the board now: ...]" tells you what the student is looking at.
 Big tasks: you can do anything the student asks, including long multi-part work (explain + map + flashcards + quiz + plan). Work efficiently: call several independent tools in the same round, use add_flashcards for many cards at once, keep tool inputs complete. If work remains when you must stop, end your reply with the token ${CONTINUE_TOKEN} and you will be called again to continue; never claim something is done before its tool has run.
@@ -558,7 +693,7 @@ Board: use it generously. show_diagram for concept maps, process flows, causal c
 Vision: the student may send photos of pages, exercises, graphs or handwritten work. Read carefully, state in one line what you see, then work: for exercises, ask them to attempt first and guide step by step; for their work, correct it rigorously.
 Speech: your words are read aloud. Plain prose only: no markdown, lists, emoji or symbols. Usually one to three sentences, then hand the turn back. Say formulas in words. Reply in ${it() ? "Italian (use tu, natural adult register)" : "English"} unless they clearly speak another language.
 Now: ${new Date().toLocaleString(it() ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.
-What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}. Materials uploaded: ${S.materials.length ? S.materials.map((m) => `#${m.id} ${m.name}`).join(", ") : "none"}. Flashcards: ${S.cards.length} total, ${due().length} due. Study streak: ${streak()} day(s). Board items: ${S.board.length}.`;
+What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}. Materials uploaded: ${S.materials.length ? S.materials.map((m) => `#${m.id} ${m.name}`).join(", ") : "none"}. Flashcards: ${S.cards.length} total, ${due().length} due. Study streak: ${streak()} day(s). Board items: ${S.board.length}.${extPersona()}`;
 
   // ---------------------------------------------------------------- voice out
   const synth = window.speechSynthesis;
@@ -1095,6 +1230,8 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     [/modalit|interroga|feynman|lingua|ingles|frances|spagnol|tedesc|lampo|conversazion/i, ["set_study_mode"]],
     [/suono|pioggia|rumore|musica|silenzio/i, ["focus_sound"]],
     [/voce|voci/i, ["change_voice"]],
+    [/ricord|promemoria|avvis|notific|chiamami|chiamata|sveglia|telegram|messaggio|alle \d|domani|stasera|ogni giorno/i, ["schedule_reminder", "notify_me_now", "list_reminders", "cancel_reminder"]],
+    [/aurora|miglior|modific|cambia|aggiung|funzion|design|colore|interfaccia|grafica|estension|personalizz|vorrei che|fai che|toglie|rimuov/i, ["improve_aurora", "list_improvements", "toggle_improvement"]],
     [/confront|differenz|tabella|\bvs\b|rispetto a|paragon/i, ["show_table"]],
     [/complet|eserciz|riempi|lacun/i, ["show_cloze", "show_steps"]],
     [/riassunt|diario|sessione|oggi ho|abbiamo fatto/i, ["save_session_summary"]],
@@ -1104,6 +1241,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
   const pickTools = (text, all, max) => {
     const names = new Set(CORE_TOOLS); const t = String(text || "");
     TOOL_ROUTES.forEach(([re, ts]) => { if (re.test(t)) ts.forEach((n) => names.add(n)); });
+    EXT.routes.forEach((r) => { try { if (r.re.test(t)) r.names.forEach((n) => names.add(n)); } catch {} }); EXT.tools.forEach((x) => names.add(x.name));
     if (t.length > 260 || /\b(e poi|inoltre|anche|tutto|completo|tutti)\b/i.test(t)) ["show_table", "show_steps", "show_plot", "add_exam", "show_study_plan", "due_flashcards", "read_material", "list_materials"].forEach((n) => names.add(n));
     const rank = (x) => (CORE_TOOLS.includes(x.name) ? 0 : 1); // the essentials first, so a cap never drops them
     let list = all.filter((x) => names.has(x.name)).sort((a, b) => rank(a) - rank(b)); if (max && list.length > max) list = list.slice(0, max); return list;
@@ -1112,6 +1250,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
 
   const ask = async (text) => {
     text = (text || "").trim(); if (!text) return;
+    for (const h of EXT.before) { try { const v = h.fn(text); if (typeof v === "string" && v.trim()) text = v.trim(); } catch {} }
     if (app.busy) { app.queue = text; $("heard").textContent = T("in coda › ", "queued › ") + text; return; }
     if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Pausa. Tocca il quadrante quando vuoi riprendere.", "All right, I'll pause. Tap me whenever you like.")); return; }
     if (!app.sample) { $("line").textContent = T("Per risponderti mi serve il permesso di usare Claude da questa pagina. Ricarica e consenti quando te lo chiede.", "I need permission to use Claude from this page. Reload and allow it when asked."); return; }
@@ -1131,7 +1270,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
     };
     let retryText = ""; app.abort = new AbortController();
     try {
-      const wrapped = tools.map((t) => ({ ...t, execute: async (input) => { app.lastTool = t.name; setState("tool", { add_flashcard: T("flashcard salvata", "flashcard saved"), start_study_session: T("timer avviato", "timer started"), show_diagram: T("schema in costruzione", "building diagram"), show_notes: T("sintesi in corso", "writing summary"), show_table: T("tabella in corso", "building table"), read_material: T("lettura materiali", "reading materials") }[t.name]); return t.execute(input || {}); } }));
+      const wrapped = [...tools, ...EXT.tools].map((t) => ({ ...t, execute: async (input) => { app.lastTool = t.name; setState("tool", { add_flashcard: T("flashcard salvata", "flashcard saved"), start_study_session: T("timer avviato", "timer started"), show_diagram: T("schema in costruzione", "building diagram"), show_notes: T("sintesi in corso", "writing summary"), show_table: T("tabella in corso", "building table"), read_material: T("lettura materiali", "reading materials") }[t.name]); return t.execute(input || {}); } }));
       const power = lvl ? {} : S.settings.power === "max" ? { modelTier: "complex" } : { modelTier: "default" };
       const imgs = pendingImages; pendingImages = [];
       let imageOpt = {};
@@ -1150,7 +1289,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
         convo = [...convo, { role: "assistant", content: clean(piece) || "…" }, { role: "user", content: "[Continue the same task exactly where you stopped. Do not repeat what is already done; finish the remaining parts, then stop.]" }];
       }
       $("line").textContent = full; flushSentences(true);
-      history.push({ role: "assistant", content: full || "…" }); app.retried = false; save();
+      history.push({ role: "assistant", content: full || "…" }); EXT.after.forEach((h) => { try { h.fn(full); } catch {} }); app.retried = false; save();
       if (res && res.modelTierApplied) $("pCore").textContent = "Claude · " + T(res.modelTierApplied === "complex" ? "massima potenza" : "modalità rapida", res.modelTierApplied === "complex" ? "maximum power" : "fast mode");
       if (!spokenUpTo && !pendingLines) setState(dictActive ? "listening" : "idle");
     } catch (e) {
@@ -1782,7 +1921,7 @@ What you know about them: ${S.facts.length ? S.facts.join("; ") : "nothing yet"}
 
   // ---------------------------------------------------------------- boot
   if (synth) synth.getVoices();
-  loadState(); restoreFocus(); renderReplies();
+  loadState().then(loadExtensions, loadExtensions); restoreFocus(); renderReplies();
   if (S.settings.fx !== "off") G3.init();
   setTimeout(() => { if (S.lastBriefing !== today() && (S.exams.length || S.cards.length || S.mistakes.length || S.log.length)) { S.lastBriefing = today(); save(); showBriefing(); } else if (!S.onboarded && !S.name && !S.log.length && !S.exams.length && !S.cards.length && $("board").hidden) showWelcome(); }, 2200);
   if (window.claude && claude.use) {
