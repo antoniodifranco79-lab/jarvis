@@ -1,28 +1,26 @@
 name: Web app (GitHub Pages)
+# The site is served from the gh-pages branch (Pages accepts deployments only from there), so this
+# copies the installable Aurora app from web/ into gh-pages, keeping everything else already published.
 on:
   push:
-    branches: ["**"]
+    branches: ["claude/jarvis-replica-mnawet", "ccr-5f5a69c2-bkg47d"]
     paths: ["web/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  deploy:
+  publish:
     runs-on: ubuntu-latest
-    # Not the default "github-pages" environment: its branch rules only admit an old branch.
-    environment:
-      name: aurora-web
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: peaceiris/actions-gh-pages@v4
         with:
-          path: web
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: web
+          keep_files: true
+          exclude_assets: "aurora-claude.html"
+          commit_message: "Publish Aurora from"
