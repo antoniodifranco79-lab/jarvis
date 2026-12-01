@@ -149,7 +149,10 @@
       r.onend = () => { if (want) { try { r.start(); } catch { want = false; setState("idle", "stopped"); } } else setState("idle", "stopped"); };
       return r; };
     return {
-      start: (o = {}) => new Promise((ok, ko) => { lang = o.language || lang; want = true; rec = make(); setState("starting"); rec.onstart = () => { setState("listening"); ok(); }; try { rec.start(); } catch (e) { want = false; setState("idle", "unavailable"); ko(err("unavailable", String(e.message || e))); } }),
+      start: (o = {}) => new Promise((ok, ko) => { lang = o.language || lang; want = true; rec = make(); let started = false; setState("starting");
+        rec.onstart = () => { started = true; setState("listening"); ok(); };
+        const onErr = rec.onerror; rec.onerror = (e) => { onErr(e); if (!started) { want = false; ko(err(e.error === "not-allowed" || e.error === "service-not-allowed" ? "not_granted" : "no_gesture", String(e.error || "error"))); } };
+        try { rec.start(); } catch (e) { want = false; setState("idle", "unavailable"); ko(err("no_gesture", String(e.message || e))); } }),
       stop: async () => { want = false; try { rec && rec.stop(); } catch {} },
       active: () => state === "listening",
       onPartial: (h) => { L.p.push(h); return () => {}; }, onFinal: (h) => { L.f.push(h); return () => {}; }, onState: (h) => { L.s.push(h); h({ state }); return () => {}; },
