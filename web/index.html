@@ -1575,7 +1575,15 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       if (moved < 6 && $("board").classList.contains("g3")) { const n = G3.tap(e.clientX, e.clientY); if (n) ask(T(`Spiegami "${n.label}" nel contesto di "${n.title}"${n.linked.length ? " e il suo legame con " + n.linked.slice(0, 3).join(", ") : ""}.`, `Explain "${n.label}" in the context of "${n.title}"${n.linked.length ? " and how it links to " + n.linked.slice(0, 3).join(", ") : ""}.`)); } }); bb.addEventListener("pointercancel", () => { dragging = null; }); } $("bPrev").onclick = () => showBoard(boardIdx - 1); $("bNext").onclick = () => showBoard(boardIdx + 1); $("bSave").onclick = saveBoardItem;
   $("attachBtn").onclick = () => $("fileInput").click();
   $("scanBtn").onclick = () => $("camInput").click();
-  $("liveBtn").onclick = async () => { if (live.on) { live.stop(); announce(T("Telecamera spenta.", "Camera off.")); return; } const ok = await live.start("user"); if (ok) announce(T("Ti vedo. Parlami pure: guardo anche quello che mi mostri.", "I can see you. Talk to me: I also see what you show me.")); else { announce(T("Il browser non mi dà la telecamera dal vivo qui: ti apro la fotocamera per una foto.", "The browser won't give me the live camera here: opening the camera for a photo.")); $("camInput").setAttribute("capture", "user"); $("camInput").click(); setTimeout(() => $("camInput").setAttribute("capture", "environment"), 3000); } };
+  $("liveBtn").onclick = async () => {
+    // if this view refused the live camera once, a tap opens the phone camera straight away (it must happen inside the tap)
+    if (live.blocked && !live.on) { $("camInput").setAttribute("capture", "user"); $("camInput").click(); setTimeout(() => $("camInput").setAttribute("capture", "environment"), 3000); return; }
+    if (live.on) { live.stop(); announce(T("Telecamera spenta.", "Camera off.")); return; }
+    const ok = await live.start("user");
+    if (ok) announce(T("Ti vedo. Parlami pure: guardo anche quello che mi mostri.", "I can see you. Talk to me: I also see what you show me."));
+    else { live.blocked = true; $("liveBtn").title = T("Foto per Aurora", "Photo for Aurora");
+      announce(T("Qui Claude non mi lascia usare la telecamera dal vivo. Tocca di nuovo il pulsante della videocamera: si apre la fotocamera, scatti e io guardo e ti rispondo.", "Claude won't let me use the live camera here. Tap the video button again: the camera opens, you take a picture and I look and answer.")); }
+  };
   $("camInput").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; if (!files.length) return; setState("tool", T("analisi visiva…", "visual analysis…")); addFiles(files, T("Ho inquadrato questo con la fotocamera. Dimmi in una riga cosa vedi, poi aiutami a studiarlo.", "I pointed the camera at this. Tell me in one line what you see, then help me study it.")); };
   // ---------------------------------------------------------------- voice lab: hear every voice, pick one
   const sampleLine = () => T(`${S.name ? S.name + ", " : ""}sono Aurora. Dimmi l'argomento e la data dell'esame: impostiamo il piano di lavoro.`, `${S.name ? S.name + ", " : ""}this is Aurora. Tell me the topic and the exam date and we'll set the plan.`);
