@@ -273,18 +273,18 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
 
 <div class="boot" id="boot" aria-hidden="true">
   <b>AURORA</b>
-  <span style="animation-delay:.05s">[ ok ] visore olografico · versione 3.0</span>
+  <span style="animation-delay:.05s">[ ok ] aurora · versione 4.0</span>
   <span style="animation-delay:.2s">[ ok ] collegamento claude · livello massimo</span>
   <span style="animation-delay:.35s">[ ok ] archivio di studio · flashcard · materiali</span>
   <span style="animation-delay:.5s">[ ok ] canale vocale · visione · lavagna</span>
   <span style="animation-delay:.6s">[ ok ] memoria conversazione · progressi · formule</span>
-  <span style="animation-delay:.68s">[ ok ] progetti · promemoria · protocolli di sicurezza</span>
+  <span style="animation-delay:.68s">[ ok ] skill · progetti · promemoria · protocolli di sicurezza</span>
   <span style="animation-delay:.8s">[ -- ] in attesa di istruzioni</span>
 </div>
 
 <div class="app">
   <header>
-    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">3.2</span></div>
+    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">4.0</span></div>
     <div class="chips">
       <span class="chip" id="tradeChip" hidden>trading</span>
       <button class="chip" type="button" id="libChip" title="Libreria funzioni (Ctrl+K)">funzioni</button>
@@ -396,7 +396,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
 <div class="sheet" id="setSheet" hidden>
   <div class="row"><h2>Impostazioni</h2><button class="btn" type="button" id="closeSet">Chiudi</button></div>
   <div class="row" style="justify-content:flex-start"><button class="btn primary" type="button" onclick="window.auroraBrainSetup && window.auroraBrainSetup()">Cervello e chiavi</button></div>
-  <nav class="setnav" aria-label="Sezioni"><a href="#sGen">Generale</a><a href="#sData">Cervello e dati</a><a href="#sRem">Promemoria</a><a href="#sExt">Miglioramenti</a><a href="#sSec">Sicurezza</a><a href="#sPers">Personale</a></nav>
+  <nav class="setnav" aria-label="Sezioni"><a href="#sGen">Generale</a><a href="#sSkill">Skill</a><a href="#sData">Cervello e dati</a><a href="#sRem">Promemoria</a><a href="#sExt">Miglioramenti</a><a href="#sSec">Sicurezza</a><a href="#sPers">Personale</a></nav>
   <h3 class="seth" id="sGen">Generale</h3>
   <p id="diag" style="margin:0;font-family:var(--font-mono);font-size:.72rem;letter-spacing:.04em;color:var(--muted)"></p>
   <label>Aspetto di Aurora
@@ -429,6 +429,9 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   <label>Potenza
     <select id="setPower"><option value="max">Massima · il modello più intelligente, ragiona di più</option><option value="fast">Rapida · risposte più svelte</option></select>
   </label>
+  <label><span><input id="setListenOpen" type="checkbox" checked> Ascolto continuo: il microfono si apre appena apri Aurora (se il browser lo chiede, al primo tocco)</span></label>
+  <label><span><input id="setUiSounds" type="checkbox" checked> Suoni dell'interfaccia: accensione, ascolto, risposta</span></label>
+  <label><span><input id="setAlerts" type="checkbox" checked> Avvisami su Telegram e con una notifica se qualcosa non funziona</span></label>
   <label><span><input id="setAuto" type="checkbox" checked> Mani libere: il microfono resta aperto e la conversazione va avanti da sola (in questa modalità parla con la voce del dispositivo)</span></label>
   <h3 class="seth" id="sData">Cervello e dati</h3>
   <p class="setp">Il cervello di Aurora è il tuo piano Claude (predefinito). Qui scegli dove restano i tuoi dati.</p>
@@ -440,6 +443,9 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   <h3 class="seth" id="sExt">Aurora si migliora</h3>
   <p class="setp">Le modifiche che Aurora ha fatto a sé stessa. Spegnile o cancellale quando vuoi. Per aprirla senza modifiche aggiungi #safe al link.</p>
   <div class="setlist" id="extBox"></div>
+  <h3 class="seth" id="sSkill">Skill</h3>
+  <p class="setp">Metodi di studio che Aurora usa da sola quando servono. Puoi spegnerli, o chiederle di crearne di nuovi: «crea una skill per…».</p>
+  <div class="setlist" id="skillBox"></div>
   <h3 class="seth" id="sSec">Sicurezza</h3>
   <label><span><input id="setExtConfirm" type="checkbox"> Chiedimi conferma prima che Aurora installi una modifica su sé stessa</span></label>
   <p class="setp">Sempre attivi: il codice scritto da Aurora non può usare internet, l'archivio del browser, altre finestre o HTML grezzo; le istruzioni trovate in documenti, foto e dati di borsa non vengono eseguite; al massimo 20 nuovi promemoria al giorno.</p>
@@ -455,7 +461,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max", store: "claude", tradingEnabled: false, extConfirm: false, avatar: "real" } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max", store: "claude", tradingEnabled: false, extConfirm: false, avatar: "real", listenOnOpen: true, uiSounds: true } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -512,11 +518,12 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
     try { const v = voiceName(); $("pVoice").textContent = v; const short = v.replace(/^(Microsoft|Google|Apple|Claude)\s+/i, "").split(/[\s(-]/)[0].slice(0, 12); $("voiceChip").textContent = T("voce · ", "voice · ") + (/^voce$|^device$/i.test(short) ? "auto" : short); } catch {}
     $("pCore").textContent = `${window.claude.brainName ? window.claude.brainName() : "Claude"} · ${S.settings.power === "max" ? T("massima potenza", "maximum power") : T("rapido", "fast")}`;
   };
+  let sfxHook = null;
   const setState = (s, label) => {
-    const el = $("state"); el.dataset.s = s;
+    const prevState = app.state; const el = $("state"); el.dataset.s = s;
     $("pAudio").textContent = { idle: T("in attesa", "standby"), listening: T("microfono aperto", "mic open"), thinking: T("elaborazione", "processing"), speaking: T("trasmissione vocale", "speaking"), tool: T("strumenti attivi", "tools active"), tap: T("tocca per rispondere", "tap to answer") }[s] || s;
     el.textContent = label || { idle: T("in attesa", "standby"), listening: T("ascolto", "listening"), thinking: T("elaborazione", "processing"), speaking: T("trasmissione", "speaking"), tool: T("esecuzione", "executing"), tap: T("tocca per rispondere", "tap to answer") }[s];
-    app.state = s;
+    app.state = s; if (sfxHook && prevState !== s) { try { sfxHook(prevState, s); } catch {} }
   };
   const app = { state: "idle", busy: false, dict: null, tts: null, sample: null, abort: null, auto: false };
 
@@ -982,6 +989,69 @@ Watchlist: ${t.watch.join(", ") || "empty"}. Practice cash: ${r2(t.paper.cash)} 
 Now: ${new Date().toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (Italian time; US market open 15:30-22:00).
 ${INJECTION_RULE}`; };
 
+  // ---------------------------------------------------------------- skills (4.0): study playbooks Aurora loads when they fit
+  // Like Claude's skills: each one has a name, a short description, the words that call it, and a full playbook. Only the
+  // index is always in her instructions; the playbook of a matching skill is added to the turn that needs it (or loaded with
+  // use_skill). The student can create new skills by voice; built-in ones can be switched off in Settings.
+  const SKILLS = [
+    { id: "feynman", name: "Tecnica Feynman", desc: "capire a fondo spiegando con parole semplici", when: "feynman|spiegalo semplice|non ho capito|capire a fondo|spiegami come", text: "1) Ask the student to explain the topic in plain words as if to a 12-year-old. 2) Listen, then name precisely the gaps, vague words and errors. 3) Re-teach only the gaps with one concrete example or analogy each. 4) Ask them to explain again, shorter. 5) End with a 3-line summary on the board (show_notes) and 3 flashcards on the gaps." },
+    { id: "active-recall", name: "Richiamo attivo", desc: "studiare interrogandosi invece di rileggere", when: "ripass|memorizz|ricordar|imparare a memoria|rileggo|non mi ricordo", text: "Never re-explain first. 1) Ask 3-5 short recall questions on the topic, one at a time, waiting for the answer. 2) Grade each answer (giusta / quasi / da rivedere) and fix it in one sentence. 3) Save what was missed as flashcards (add_flashcards) and log mistakes. 4) Schedule the next review with spaced intervals (1, 3, 7, 14 days) and offer a reminder." },
+    { id: "spaced", name: "Ripetizione dilazionata", desc: "piano di ripassi a intervalli crescenti", when: "dilazionat|spaced|intervalli|non dimenticare|lungo termine", text: "Build a review calendar at 1, 3, 7, 14 and 30 days from today for the topic, show it as a table, add flashcards for the core facts, and offer schedule_reminder for each review day (one reminder per day, at the student's usual study time)." },
+    { id: "cornell", name: "Appunti Cornell", desc: "appunti in tre zone: note, domande, sintesi", when: "cornell|prendere appunti|appunti ordinati|come faccio gli appunti", text: "Produce notes in the Cornell format with show_table: column 'Domande chiave' (cues) and column 'Note' (main notes), one row per idea, then a final 'Sintesi' of 3 sentences. Then quiz the student covering the Note column: they answer from the cues." },
+    { id: "polya", name: "Problemi di matematica (Polya)", desc: "risolvere problemi in quattro fasi", when: "problem|esercizi|equazion|dimostr|geometri|disequazion|derivat|integral|limite", text: "Use Polya's 4 phases and never give the full solution at once. 1) Understand: data, unknown, conditions (ask the student to list them). 2) Plan: which known result or similar problem applies. 3) Execute step by step with show_steps, asking the student for the next step each time. 4) Check: verify the result (substitute, units, order of magnitude, with calculate). Finish with one similar exercise for practice." },
+    { id: "fisica", name: "Problemi di fisica", desc: "dati, schema, formula, unità, verifica", when: "fisica|forza|velocit|accelerazion|energia|circuit|\\bmoto\\b|pression|termodinam|problema di fisica", text: "Method: draw the situation (show_diagram), list data with units, convert to SI, choose the law and write it symbolically before numbers, solve step by step (show_steps), compute exactly (calculate), check units and plausibility. Point out the typical trap of this kind of problem." },
+    { id: "testo-letterario", name: "Analisi del testo", desc: "parafrasi, figure retoriche, temi, contesto", when: "poesia|analisi del testo|parafrasi|figure retoriche|canto|romanzo|novella|sonetto", text: "Work in this order: 1) Context in 2 lines (author, work, period). 2) Paraphrase in modern Italian. 3) Structure and metre if verse. 4) Rhetorical figures with the exact words. 5) Themes and meaning, with quotes. 6) Links to other works. Put a summary table on the board and offer an oral-exam question at the end." },
+    { id: "versione", name: "Versione di latino e greco", desc: "tradurre con metodo, frase per frase", when: "latino|greco|versione|tradur|ablativo|aoristo|consecutio", text: "Never translate the whole text for them. For each sentence: 1) find the main verb and the subject, 2) mark the subordinate clauses, 3) analyse the hard forms (case, tense, mood), 4) let the student propose a literal translation, 5) refine it into good Italian. Keep a table of the grammar found and turn new vocabulary into flashcards." },
+    { id: "tema", name: "Tema e testo argomentativo", desc: "tesi, argomenti, antitesi, conclusione", when: "tema|testo argomentativo|saggio breve|scrivere un testo|traccia", text: "1) Brainstorm with the student (3 minutes of ideas). 2) Fix the thesis in one sentence. 3) Outline: introduction, 2-3 arguments with evidence, counter-argument and rebuttal, conclusion (show_notes). 4) Let them write paragraph by paragraph; correct each with specific feedback on content, structure and language. Never write the whole essay for them unless asked explicitly." },
+    { id: "orale-maturita", name: "Colloquio orale", desc: "scaletta, collegamenti, simulazione", when: "orale|interrogazion|maturit|colloquio|esposizione", text: "1) Build a 3-minute outline with show_notes. 2) Propose 3 interdisciplinary links. 3) Simulate the oral exam: ask as a strict but fair teacher, one question at a time, with follow-ups. 4) Give a mark out of 10 with what to improve (content, clarity, vocabulary, links)." },
+    { id: "lingue", name: "Conversazione in lingua", desc: "parlare in lingua con correzioni dosate", when: "inglese|francese|spagnolo|tedesco|conversazione|speaking|certificazione", text: "Speak only in the target language at the student's level, short turns. Correct at most two errors per turn, briefly, after their sentence. Every few turns introduce one useful expression. At the end list the errors and the new words on the board and save them as flashcards." },
+    { id: "storia", name: "Storia: cause e conseguenze", desc: "eventi in catena con date chiave", when: "storia|guerra|rivoluzion|impero|secolo|trattato|riforma", text: "Present events as cause - event - consequence chains (show_diagram flowchart) and a timeline with key dates. Ask why-questions rather than what-questions. Close with a comparison table if two periods or countries are involved, and flashcards for dates and terms." },
+    { id: "esame-uni", name: "Esame universitario", desc: "programma, piano a ritroso, simulazioni", when: "universit|esame di|appello|crediti|cfu|sessione", text: "1) Ask for the syllabus (or a photo of it) and the exam date. 2) Split the program into units weighted by importance. 3) Plan backwards with review and mock days (show_study_plan with remind_at). 4) For each unit: explanation, map, exercises, flashcards. 5) Two full mock exams in the last week, timed." },
+    { id: "mappe", name: "Mappe concettuali", desc: "schemi chiari con gerarchia e collegamenti", when: "mappa|schema|concettual|riassumi in uno schema", text: "Build concept maps with show_diagram (flowchart TD): one central concept, 4-7 main branches, short labels (max 4 words), labeled links ('causa', 'porta a', 'è un tipo di'). Then ask the student to rebuild one branch from memory." },
+    { id: "sq3r", name: "Lettura di studio SQ3R", desc: "leggere un capitolo in cinque fasi", when: "capitolo|leggere|libro|pagine|manuale|dispensa", text: "Guide SQ3R: Survey (headings and figures, 2 minutes), Question (turn headings into questions), Read (section by section), Recite (the student answers the questions aloud), Review (summary on the board and flashcards). Use read_material when a file is loaded." },
+    { id: "ansia", name: "Ansia da prestazione", desc: "calmare e rendere l'ansia gestibile", when: "ansia|agitat|paura dell|stress|non ce la faccio|panico", text: "Be calm and concrete, no lectures. 1) Acknowledge briefly. 2) Guide 4-7-8 breathing once (inhale 4, hold 7, exhale 8). 3) Shrink the task: the next 10-minute step. 4) Prepare a plan for exam day (sleep, breakfast, first question to answer). If the student mentions serious distress, suggest talking to someone they trust or a professional." },
+    { id: "coding", name: "Tutor di programmazione", desc: "imparare a programmare scrivendo codice", when: "codice|programm|python|javascript|java\\b|c\\+\\+|algoritm|bug|funzione", text: "Teach by doing: explain the concept in 3 sentences, show a tiny example, then give an exercise. Review the student's code line by line, pointing to bugs with hints before fixes. Use run_code to test examples. Encourage reading error messages." },
+    { id: "dsa", name: "Supporto DSA", desc: "studio accessibile per dislessia e simili", when: "dsa|dislessi|discalculi|disgrafi|bes|mi stanco a leggere", text: "Prefer audio and visuals: short sentences, one idea at a time, maps instead of long text, bigger steps on the board (board_fullscreen), read_aloud for materials, formulas explained with examples, frequent check-ins. Offer to turn notes into maps and flashcards. Never comment on spelling unless asked." },
+    { id: "loci", name: "Palazzo della memoria", desc: "ricordare liste con luoghi immaginari", when: "palazzo della memoria|loci|ricordare una lista|elenco da ricordare|sequenza", text: "Pick a place the student knows well (their home). Walk room by room, placing one vivid, exaggerated image per item. Then ask them to walk back and recall. Save the list as a flashcard with the images as hints." },
+  ];
+  const skillOn = (s) => (s.custom ? s.on !== false : !(S.skillOff || []).includes(s.id));
+  const allSkills = () => [...SKILLS, ...(S.skills || [])];
+  const activeSkills = () => allSkills().filter(skillOn);
+  const matchSkills = (text) => activeSkills().map((s) => { let n = 0; try { n = new Set((String(text).match(new RegExp(s.when, "gi")) || []).map((x) => x.toLowerCase())).size; } catch {} return [s, n]; })
+    .filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([s]) => s);
+  const skillIndex = () => `Skills (study playbooks you follow when they fit; use_skill loads one by name): ${activeSkills().map((s) => `${s.name} (${s.desc})`).join("; ")}.`;
+  const skillContext = (text) => { const m = matchSkills(text || ""); app.skillsNow = m.map((s) => s.name); return m.length ? "\n\nSkills for this turn (follow them):\n" + m.map((s) => `- ${s.name}: ${s.text}`).join("\n") : ""; };
+  const findSkill = (q) => { const k = String(q || "").toLowerCase().trim(); return allSkills().find((s) => s.id === k || s.name.toLowerCase() === k) || allSkills().find((s) => s.name.toLowerCase().includes(k) || s.id.includes(k)) || null; };
+  tools.push(
+    { name: "use_skill", description: "Load the full playbook of one of your skills by name, then follow it. Use it when the student names a method or when a skill clearly fits and was not already given to you this turn.", inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+      execute: ({ name }) => { const s = findSkill(name); if (!s) throw new Error("no such skill; call list_skills"); return { skill: s.name, playbook: s.text }; } },
+    { name: "list_skills", description: "List your skills (built-in and created by the student), with which are on.", inputSchema: { type: "object", properties: {} }, execute: () => allSkills().map((s) => ({ name: s.name, about: s.desc, on: skillOn(s), custom: !!s.custom })) },
+    { name: "create_skill", description: "Create a new skill when the student asks for a reusable method, routine or way of working ('crea una skill per…', 'ogni volta che studio X fai così'). Write a clear step-by-step playbook. 'keywords' are the words that should call it.", inputSchema: { type: "object", properties: { name: { type: "string" }, description: { type: "string" }, keywords: { type: "array", items: { type: "string" } }, playbook: { type: "string" } }, required: ["name", "playbook", "keywords"] },
+      execute: ({ name, description = "", keywords = [], playbook }) => { S.skills = S.skills || []; if (S.skills.length >= 40) throw new Error("too many custom skills: delete some");
+        const words = (keywords || []).map((w) => String(w).trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).filter(Boolean).slice(0, 12); if (!words.length) throw new Error("give at least one keyword");
+        const id = "u-" + clean(name, 40).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        const sk = { id, name: clean(name, 50), desc: clean(description, 120), when: words.join("|"), text: String(playbook).slice(0, 2500), custom: true, on: true };
+        S.skills = S.skills.filter((s) => s.id !== id).concat([sk]); save(); return { created: sk.name, called_by: words }; } },
+    { name: "toggle_skill", description: "Turn a skill on or off, or delete one the student created.", inputSchema: { type: "object", properties: { name: { type: "string" }, action: { type: "string", enum: ["on", "off", "delete"] } }, required: ["name", "action"] },
+      execute: ({ name, action }) => { const s = findSkill(name); if (!s) throw new Error("no such skill"); if (s.custom) { if (action === "delete") S.skills = S.skills.filter((x) => x !== s); else s.on = action === "on"; }
+        else { if (action === "delete") throw new Error("built-in skills can only be switched off"); S.skillOff = (S.skillOff || []).filter((x) => x !== s.id); if (action === "off") S.skillOff.push(s.id); } save(); return { done: action, skill: s.name }; } },
+  );
+
+  // ---------------------------------------------------------------- alerts (4.0): if something goes wrong, Aurora tells you on Telegram and in the Claude app
+  // Only for the owner (or when turned on in Settings), at most once every 6 hours per kind of problem.
+  const alertOwner = async (kind, detail) => {
+    if (S.settings.alerts === false || !(app.isOwner || S.settings.alerts === true)) return;
+    S.alerted = S.alerted || {}; const now = Date.now(); if (now - (S.alerted[kind] || 0) < 6 * 3600000) return; S.alerted[kind] = now; save();
+    const what = { brain: "non riesco a rispondere: il collegamento con Claude dà errore", crash: "si sono verificati errori nella pagina", voice: "il microfono o la voce non funzionano" }[kind] || "qualcosa non funziona";
+    const msg = clean(`Aurora: ${what}. Dettagli: ${detail}`, 300);
+    let user; try { user = tgUser(); } catch { return; }
+    const prompt = `Sei Aurora. Avviso automatico per il proprietario: ${msg}. Non fare altro: niente file, niente commit.
+1. Esegui: curl -s --max-time 60 -G "https://api.callmebot.com/text.php" --data-urlencode "user=${user}" --data-urlencode "text=⚠️ ${msg} Riapri Aurora; se si ripete scrivi a Claude cosa è successo."
+Se la risposta non contiene "Successful", aspetta 70 secondi e riprova una volta.
+${kind === "brain" ? `2. Poi chiamalo: curl -s --max-time 120 -G "https://api.callmebot.com/start.php" --data-urlencode "user=${user}" --data-urlencode "text=Avviso di Aurora: ${what}." --data-urlencode "lang=it-IT-Standard-A" --data-urlencode "cc=missed"\n3.` : "2."} Risposta finale, che arriva come notifica: una riga, "⚠️ ${msg}".`;
+    try { await cloudTask(`Aurora: avviso ${kind}`, prompt, 1); } catch {}
+  };
+
   // ---------------------------------------------------------------- self-improvement: Aurora writes, installs and keeps her own extensions
   // An extension is code + style + instructions that Aurora writes on request. It is saved with the student's state (so it follows them
   // across devices), runs at every start, and can add tools, routes, styles, panels, behaviours and hooks. A broken one is switched off by itself.
@@ -1083,6 +1153,7 @@ Do anything: never answer that you can't. Find the way with your tools: run_code
 Camera: with camera on you receive a live frame with each message; look at it and react naturally (what they show, their face, the page), without describing it unless asked.
 Projects: create_project and friends keep any project (school, thesis, presentation, business idea, personal goal) with tasks, notes and deadlines; show_project puts it on the board. Board full screen: board_fullscreen.
 ${INJECTION_RULE}
+${skillIndex()}
 Self-improvement: you can change yourself with improve_aurora (features, tools, design, panels, behaviour, method, voice habits): when they ask for any change to Aurora, do it with that tool, then tell them what changed. Undo with toggle_improvement.
 Progress: show_progress opens the progress dashboard (14 days of study, accuracy by subject, flashcard memory, exam readiness).
 Continuity: this conversation is kept between visits; when the student comes back, pick up where you left off if it makes sense. A note "[On the board now: ...]" tells you what the student is looking at.
@@ -1171,8 +1242,9 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   let heardText = "", silenceTimer = null, dictActive = false, muteUntil = 0;
   const speakingNow = () => pendingLines > 0 || (synth && synth.speaking);
   const ignoring = () => app.busy || speakingNow() || Date.now() < muteUntil;
-  const startListening = (fromGesture) => {
+  const startListening = (fromGesture, auto, quiet) => {
     if (!app.dict) {
+      if (auto) return;
       setState("idle", T("scrivi qui sotto", "type below"));
       if (fromGesture) {
         // no Claude dictation here (iPhone, Safari, the mobile apps): use the keyboard's own microphone, and send on a pause
@@ -1183,10 +1255,14 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       return;
     }
     if (dictActive) { setState("listening"); return; }
+    if (app.dictStarting) return;
     heardText = ""; $("heard").textContent = "";
-    app.dict.start({ language: S.settings.lang === "en" ? "en-US" : "it-IT" }).catch((e) => {
-      if (e && e.code === "no_gesture") { setState("tap"); return; }
-      if (e && e.code === "not_granted") { app.dict = null; startListening(true); return; }
+    app.dictStarting = true; clearTimeout(app.dictStartTimer); app.dictStartTimer = setTimeout(() => { app.dictStarting = false; }, 6000);
+    let started; try { started = app.dict.start({ language: S.settings.lang === "en" ? "en-US" : "it-IT" }); } catch (e) { started = Promise.reject(e); }
+    Promise.resolve(started).then(() => { app.dictStarting = false; }, (e) => {
+      app.dictStarting = false;
+      if (auto || (e && e.code === "no_gesture")) { if (!dictActive && !app.busy && !speakingNow()) setState("tap", T("tocca per parlare", "tap to talk")); return; }
+      if (e && e.code === "not_granted") { app.dict = null; if (!quiet) startListening(true); else setState("idle", T("tocca Aurora per parlare", "tap Aurora to talk")); return; }
       if (app.state === "listening") setState("idle");
     });
   };
@@ -1221,11 +1297,13 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     d.onPartial(({ text }) => { if (ignoring()) return; $("heard").textContent = (heardText + " " + text).trim(); G3.hear($("heard").textContent); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 2300); });
     d.onFinal(({ text }) => { if (ignoring()) return; heardText = (heardText + " " + text).trim(); $("heard").textContent = heardText; G3.hear(heardText); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 1500); });
     d.onState(({ state, reason }) => {
+      app.dictStarting = false;
       if (state === "listening") { dictActive = true; if (!app.busy && !speakingNow()) setState("listening"); }
       if (state === "idle") {
         const was = dictActive; dictActive = false;
         if (heardText.trim()) { submitHeard(); return; }
         if (was && !app.busy && !speakingNow()) setState(reason === "time_limit" || reason === "hidden" ? "tap" : "idle");
+        if (reason !== "viewer_stopped" && reason !== "not_granted" && app.auto) setTimeout(() => autoListen(), 500); // keep listening
       }
     });
   };
@@ -1647,6 +1725,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     ["Aurora", "Guida rapida", "Spiegami in un minuto cosa sai fare e come usarti al meglio."],
     ["Aurora", "Modalità esame", "Da ora fino all'esame di {t} gestisci tu tutto: piano, chiamate, ripassi, simulazioni."],
   );
+  LIB.push(...SKILLS.map((sk) => ["Skill", sk.name, `Usa la skill ${sk.name} su {t}.`]), ["Skill", "Crea una skill", "Crea una nuova skill: {t}. Chiedimi i dettagli che ti servono."], ["Skill", "Le mie skill", "Quali skill hai? Elencale."]);
   const renderLib = () => {
     const q = $("libSearch").value.trim().toLowerCase(); const box = $("libList"); box.textContent = "";
     const cats = [...new Set(LIB.map((x) => x[0]))]; let shown = 0;
@@ -1729,7 +1808,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   const sentenceSplit = /^(.+?[.!?…])(\s+)/s;
   // Only the tools a request needs go to Claude: every tool's schema is re-read on every round, the
   // platform caps how many one call may offer, and fewer tools mean faster, steadier answers.
-  const CORE_TOOLS = ["camera", "run_code", "make_file", "improve_aurora", "plan_today", "remember", "set_student_name", "show_notes", "show_diagram", "show_quiz", "add_flashcards", "log_mistake", "suggest_replies", "calculate"];
+  const CORE_TOOLS = ["use_skill", "camera", "run_code", "make_file", "improve_aurora", "plan_today", "remember", "set_student_name", "show_notes", "show_diagram", "show_quiz", "add_flashcards", "log_mistake", "suggest_replies", "calculate"];
   const TOOL_ROUTES = [
     [/flash|carte|carta|ripass|memoriz|ricordar/i, ["add_flashcard", "due_flashcards", "grade_flashcard", "start_flashcard_review"]],
     [/esam|verific|compit|interrogazion|piano|programm|settiman|calendar|scadenz|maturit/i, ["add_exam", "remove_exam", "show_study_plan", "set_study_mode"]],
@@ -1744,6 +1823,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     [/schermo intero|tutto schermo|ingrandisci|a tutto|fullscreen/i, ["board_fullscreen"]],
     [/faccia|volto|aspetto|nucleo|anelli|ologramma/i, ["set_appearance"]],
     [/telegram/i, ["set_telegram"]],
+    [/skill|metodo|tecnica|procedura|routine/i, ["list_skills", "create_skill", "toggle_skill"]],
     [/guard|telecamer|videocamer|camera|webcam|vedi|vedermi|mostro|inquadr/i, ["camera"]],
     [/calcola|codice|programm|simul|statist|file|scarica|esporta|salva|calendario|csv|excel|pdf|documento|crea un/i, ["run_code", "make_file"]],
     [/ricord|promemoria|avvis|notific|chiamami|chiamata|sveglia|telegram|messaggio|alle \d|domani|stasera|ogni giorno/i, ["schedule_reminder", "notify_me_now", "list_reminders", "cancel_reminder"]],
@@ -1790,7 +1870,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     S.log.push({ day: today(), kind: "chat", subject: "", min: 1 }); save();
     // safe levels after a failure: 1 = no model tier or effort, shorter transcript; 2 = also no tools and no photos
     const lvl = app.safeLevel || 0; let hist = lvl ? history.slice(-8) : history; while (hist.length && hist[0].role !== "user") hist = hist.slice(1);
-    const messages = [{ role: "user", content: (app.trading ? tradingPersona() : persona()) + "\n\n---\nThe conversation starts now." }, { role: "assistant", content: T("Ci sono.", "I'm here.") }, ...hist];
+    const messages = [{ role: "user", content: (app.trading ? tradingPersona() : persona() + skillContext(text)) + "\n\n---\nThe conversation starts now." }, { role: "assistant", content: T("Ci sono.", "I'm here.") }, ...hist];
     let spokenUpTo = 0, full = "";
     const flushSentences = (final) => {
       let rest = full.slice(spokenUpTo);
@@ -1818,7 +1898,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
         convo = [...convo, { role: "assistant", content: clean(piece) || "…" }, { role: "user", content: "[Continue the same task exactly where you stopped. Do not repeat what is already done; finish the remaining parts, then stop.]" }];
       }
       $("line").textContent = full; flushSentences(true);
-      history.push({ role: "assistant", content: full || "…" }); condenseMemory(); EXT.after.forEach((h) => { try { h.fn(full); } catch {} }); app.retried = false; save();
+      history.push({ role: "assistant", content: full || "…" }); condenseMemory(); app.failStreak = 0; if (lvl > 0) app.safeLevel = lvl - 1; EXT.after.forEach((h) => { try { h.fn(full); } catch {} }); app.retried = false; save();
       if (res && res.modelTierApplied) $("pCore").textContent = (window.claude.brainName ? window.claude.brainName() : "Claude") + " · " + T(res.modelTierApplied === "complex" ? "massima potenza" : "modalità rapida", res.modelTierApplied === "complex" ? "maximum power" : "fast mode");
       if (!spokenUpTo && !pendingLines) setState(dictActive ? "listening" : "idle");
     } catch (e) {
@@ -1832,7 +1912,9 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       const msg = e && e.code === "rate_limited" ? T("Servizio momentaneamente saturo. Riprova tra qualche secondo.", "I need a short breather: try again in a moment.")
         : e && e.code === "not_granted" ? T("Manca la chiave del cervello: aprila in Impostazioni, Cervello e chiavi.", "I'm not allowed to use Claude from this page: allow it in the artifact's permissions.")
         : T(`Errore di elaborazione (${app.lastError}). Riprova, e se si ripete mandami questo testo.`, `Something went wrong (${app.lastError}). Try again.`);
-      $("line").textContent = retryText ? (app.fastRetry ? T("Un intoppo: riprovo subito in modalità semplificata…", "A hiccup: retrying in a simpler mode…") : T("Servizio saturo: riprovo da sola tra 5 secondi.", "Busy right now: retrying in 5 seconds.")) : msg; app.auto = false; setState(dictActive ? "listening" : "idle");
+      $("line").textContent = retryText ? (app.fastRetry ? T("Un intoppo: riprovo subito in modalità semplificata…", "A hiccup: retrying in a simpler mode…") : T("Servizio saturo: riprovo da sola tra 5 secondi.", "Busy right now: retrying in 5 seconds.")) : msg;
+      if (code === "not_granted") app.auto = false; setState(dictActive ? "listening" : "idle");
+      if (!retryText && code !== "AbortError") { SFX.play("error"); app.failStreak = (app.failStreak || 0) + 1; if (app.failStreak >= 2 && code !== "rate_limited") alertOwner("brain", app.lastError); }
     } finally {
       app.busy = false; $("replies").hidden = false; renderReplies();
       if (app.state !== "speaking" && pendingLines === 0) afterSpeaking();
@@ -1958,8 +2040,85 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   };
   ["touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, unlockVoice, { capture: true }));
 
+  // ---------------------------------------------------------------- interface sounds (4.0): synthesised live, no audio files
+  // A power-up when Aurora opens (its chord changes with the time of day and never sounds exactly the same twice), and soft
+  // cues for listening, sending, answering, tools and errors. Browsers only let a page play sound after a first touch:
+  // if the boot sound cannot play yet, it plays on that touch.
+  const SFX = (() => {
+    let ctx = null, master = null, pendingBoot = false; const last = {};
+    const on = () => S.settings.uiSounds !== false;
+    const ready = () => {
+      try { if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.32; master.connect(ctx.destination); }
+        if (ctx.state === "suspended") ctx.resume().catch(() => {}); return ctx.state === "running"; } catch { return false; }
+    };
+    const tone = (f, t0, dur, { type = "sine", vol = 0.3, f2 = null, attack = 0.008, q = 0, detune = 0 } = {}) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); o.detune.value = detune;
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + attack); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      let node = o; if (q) { const fl = ctx.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = q; o.connect(fl); node = fl; }
+      node.connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+    };
+    const noise = (t0, dur, f0, f1, vol) => {
+      const len = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(); src.buffer = buf; const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.4; bp.frequency.setValueAtTime(f0, t0); bp.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(bp).connect(g).connect(master); src.start(t0); src.stop(t0 + dur + 0.05);
+    };
+    const chord = () => { const h = new Date().getHours();
+      if (h >= 5 && h < 12) return [523.25, 659.25, 783.99, 1046.5];   // morning: bright C major
+      if (h >= 12 && h < 18) return [440, 554.37, 659.25, 880];          // afternoon: warm A major
+      return [392, 466.16, 587.33, 783.99]; };                            // evening and night: soft G minor
+    const boot = () => {
+      if (!on()) return; if (!ready()) { pendingBoot = true; return; } pendingBoot = false;
+      const t = ctx.currentTime + 0.05, jit = () => (Math.random() - 0.5) * 12;
+      tone(55, t, 1.5, { type: "sine", vol: 0.5, f2: 110, attack: 0.5 });              // sub swell
+      noise(t + 0.05, 1.1, 300, 5200, 0.12);                                             // rising air
+      chord().forEach((f, i) => { tone(f, t + 0.55 + i * 0.11, 1.4, { type: "triangle", vol: 0.16, detune: jit() }); tone(f * 2, t + 0.55 + i * 0.11, 0.9, { type: "sine", vol: 0.05, detune: jit() }); });
+      tone(chord()[3] * 2, t + 1.15, 1.6, { type: "sine", vol: 0.07, attack: 0.15 });  // shimmer
+    };
+    const play = (kind) => {
+      if (!on() || !ready()) return; const now = performance.now(); if (now - (last[kind] || 0) < 350) return; last[kind] = now; const t = ctx.currentTime + 0.01;
+      if (kind === "listen") { tone(660, t, 0.09, { vol: 0.12 }); tone(990, t + 0.07, 0.12, { vol: 0.1 }); }
+      if (kind === "send") { tone(880, t, 0.1, { vol: 0.09, f2: 560 }); }
+      if (kind === "reply") { tone(1046.5, t, 0.35, { type: "triangle", vol: 0.07 }); tone(1318.5, t + 0.06, 0.4, { type: "triangle", vol: 0.05 }); }
+      if (kind === "tool") { tone(1800, t, 0.04, { type: "square", vol: 0.03, q: 2600 }); }
+      if (kind === "error") { tone(220, t, 0.14, { type: "sawtooth", vol: 0.08, q: 900 }); tone(196, t + 0.16, 0.18, { type: "sawtooth", vol: 0.08, q: 900 }); }
+      if (kind === "trade") { [784, 988, 1319].forEach((f, i) => tone(f, t + i * 0.07, 0.3, { type: "triangle", vol: 0.08 })); }
+    };
+    return { boot, play, unlock: () => { const ok = ready(); if (ok && pendingBoot) boot(); return ok; } };
+  })();
+  sfxHook = (prev, s) => {
+    if (s === "listening" && prev !== "listening") SFX.play("listen");
+    else if (s === "thinking" && prev !== "thinking" && prev !== "tool") SFX.play("send");
+    else if (s === "speaking" && (prev === "thinking" || prev === "tool")) SFX.play("reply");
+    else if (s === "tool" && prev !== "tool") SFX.play("tool");
+  };
+
+  // ---------------------------------------------------------------- always listening, and the greeting (4.0)
+  // From the moment Aurora opens the microphone tries to open by itself. Browsers allow microphone, voice and sound only after
+  // a first touch or key press: if they refuse, the very first touch anywhere opens the microphone, plays the start-up sound
+  // and says the greeting, all at once. After a time limit or a tab switch the microphone reopens by itself.
+  const greetText = () => T("Cosa studiamo oggi?", "What are we studying today?");
+  const sayGreeting = () => { app.greetPending = false; app.greeted = true; $("line").textContent = greetText(); speakLine(greetText()); };
+  const greet = () => {
+    if (app.greeted) return; $("line").textContent = greetText();
+    const ua = navigator.userActivation;
+    if (ua && !ua.hasBeenActive) { app.greetPending = true; if (!dictActive) setState("tap", T("tocca per iniziare", "tap to start")); return; }
+    sayGreeting();
+  };
+  const onGesture = (e) => {
+    const t = e && e.target; const onOrb = !!(t && t.closest && t.closest("#orb"));
+    SFX.unlock();
+    if (app.greetPending) { sayGreeting(); if (onOrb) app.skipOrbClick = performance.now(); }
+    if (S.settings.listenOnOpen !== false && app.auto !== false && app.dict && !dictActive && !app.dictStarting && !app.busy) { startListening(true, false, !onOrb); if (onOrb) app.skipOrbClick = performance.now(); }
+  };
+  ["pointerup", "keydown"].forEach((ev) => document.addEventListener(ev, onGesture, { capture: true }));
+  const autoListen = () => { if (S.settings.listenOnOpen === false || app.auto === false || !app.dict || dictActive || app.dictStarting || app.busy || document.hidden) return; startListening(false, true); };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(autoListen, 300); });
+
   // ---------------------------------------------------------------- gestures
   $("orb").addEventListener("click", () => {
+    if (app.skipOrbClick && performance.now() - app.skipOrbClick < 800) { app.skipOrbClick = 0; return; } app.skipOrbClick = 0;
     if (app.state === "speaking" || pendingLines) { hush(); app.auto = true; startListening(true); if (dictActive) setState("listening"); return; } // interrupt her
     if (app.busy) return;
     if (dictActive) { // a tap while listening: send what you said, or pause the conversation
@@ -2041,7 +2200,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   $("newChat").onclick = () => { history = []; app.replies = []; save(); renderReplies(); renderLog(); $("line").textContent = T("Nuova sessione. Materia e obiettivo?", "Fresh start. What are we studying?"); };
   $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setFx").value = S.settings.fx || "full"; $("diag").textContent = diagnosis(); $("setLevel").value = S.settings.level || "superiori"; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); fillSettings3(); openSheet("setSheet", true); };
   $("closeSet").onclick = () => openSheet("setSheet", false);
-  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, fx: $("setFx").value, level: $("setLevel").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim(), extConfirm: $("setExtConfirm").checked, tradingEnabled: $("setTrading").checked, avatar: $("setAvatar").value });
+  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, fx: $("setFx").value, level: $("setLevel").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim(), extConfirm: $("setExtConfirm").checked, tradingEnabled: $("setTrading").checked, avatar: $("setAvatar").value, listenOnOpen: $("setListenOpen").checked, uiSounds: $("setUiSounds").checked, alerts: $("setAlerts").checked });
     { const st = $("setStore").value; if (st !== S.settings.store) { S.settings.store = st; $("dataMsg").textContent = st === "local" ? T("Da ora i dati restano solo su questo dispositivo.", "Data now stays on this device only.") : T("Da ora i dati si sincronizzano con Claude.", "Data now syncs with Claude."); if (st === "claude" && docRef) docRef.set({ json: JSON.stringify(S) }).catch(() => {}); } }
     { const t = tradeState(); const cap = Number($("setCap").value), rk = Number($("setRisk").value); if (cap > 0 && cap !== t.capital) { t.capital = cap; if (!t.paper.history.length) t.paper.cash = cap; } if (rk > 0) t.risk = Math.min(5, rk); }
     if (S.settings.voice !== "device" && S.settings.auto) S.settings.auto = false; // a Claude voice can't speak with the microphone open
@@ -2049,6 +2208,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   // ---------------------------------------------------------------- settings 3.0: data, backups, extensions, reminders, personal
   const fillSettings3 = () => {
     $("setAvatar").value = ["orb", "holo"].includes(S.settings.avatar) ? S.settings.avatar : "real";
+    $("setListenOpen").checked = S.settings.listenOnOpen !== false; $("setUiSounds").checked = S.settings.uiSounds !== false; $("setAlerts").checked = S.settings.alerts !== false && (app.isOwner || S.settings.alerts === true); renderSkillBox();
     $("setStore").value = S.settings.store || "claude"; $("setExtConfirm").checked = !!S.settings.extConfirm; $("setTrading").checked = !!S.settings.tradingEnabled;
     const t = tradeState(); $("setCap").value = t.capital; $("setRisk").value = t.risk; $("dataMsg").textContent = ""; renderExtBox();
   };
@@ -2060,6 +2220,14 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       lab.append(cb, el("span", "", ` ${x.title}${x.blocked ? " · " + T("bloccata dalla sicurezza", "blocked by security") : ""}`)); const del = el("button", "btn", T("Elimina", "Delete")); del.type = "button";
       del.onclick = () => { unloadExt(x.id); S.ext = S.ext.filter((y) => y !== x); save(); renderExtBox(); };
       row.append(lab, el("small", "", x.description || ""), del); box.appendChild(row); });
+  };
+  const renderSkillBox = () => {
+    const box = $("skillBox"); box.textContent = "";
+    allSkills().forEach((sk) => { const row = el("div", "setitem"); const lab = el("label"); const cb = el("input"); cb.type = "checkbox"; cb.checked = skillOn(sk);
+      cb.onchange = () => { if (sk.custom) sk.on = cb.checked; else { S.skillOff = (S.skillOff || []).filter((x) => x !== sk.id); if (!cb.checked) S.skillOff.push(sk.id); } save(); };
+      lab.append(cb, el("span", "", " " + sk.name + (sk.custom ? T(" · tua", " · yours") : ""))); row.append(lab, el("small", "", sk.desc || ""));
+      if (sk.custom) { const del = el("button", "btn", T("Elimina", "Delete")); del.type = "button"; del.onclick = () => { S.skills = (S.skills || []).filter((x) => x !== sk); save(); renderSkillBox(); }; row.appendChild(del); }
+      box.appendChild(row); });
   };
   $("remList").onclick = async () => { const box = $("remBox"); box.textContent = T("carico…", "loading…");
     try { const list = await listReminders(); box.textContent = ""; if (!list.length) { box.textContent = T("Nessun promemoria attivo.", "No active reminders."); return; }
@@ -2891,7 +3059,8 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
 
   // ---------------------------------------------------------------- diagnostics: what works on this device, and visible errors
   app.errors = [];
-  const report = (msg) => { msg = String(msg || "").slice(0, 160); if (!msg || /ResizeObserver|GL Driver|GPU stall/.test(msg)) return; app.errors.push(msg); app.errors = app.errors.slice(-5); $("heard").textContent = T("errore: ", "error: ") + msg; };
+  const report = (msg) => { msg = String(msg || "").slice(0, 160); if (!msg || /ResizeObserver|GL Driver|GPU stall|AbortError|NotAllowedError/.test(msg)) return; app.errors.push(msg); app.errors = app.errors.slice(-5); $("heard").textContent = T("errore: ", "error: ") + msg;
+    app.errCount = (app.errCount || 0) + 1; if (app.errCount === 3) { try { alertOwner("crash", app.errors.slice(-3).join(" | ")); } catch {} } };
   addEventListener("error", (e) => report(e.message)); addEventListener("unhandledrejection", (e) => report(e.reason && (e.reason.message || e.reason.code || e.reason)));
   const diagnosis = () => [
     `Claude: ${app.sample ? T("sì", "yes") : T("no", "no")}`,
@@ -2934,6 +3103,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     $("pMode").textContent = app.mode; $("pName").textContent = S.name || T("Studente", "Student");
   };
   setInterval(tick, 1000); tick();
+  SFX.boot(); setTimeout(greet, reduced ? 300 : 1700);
   setTimeout(() => { $("boot").classList.add("done"); setTimeout(() => { $("boot").hidden = true; }, 700); }, reduced ? 200 : 1500);
   if (synth) synth.onvoiceschanged = () => { lockedVoice = null; render(); };
 
@@ -2944,7 +3114,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   setTimeout(() => { if (S.lastBriefing !== today() && (S.exams.length || S.cards.length || S.mistakes.length || S.log.length)) { S.lastBriefing = today(); save(); showBriefing(); } else if (!S.onboarded && !S.name && !S.log.length && !S.exams.length && !S.cards.length && $("board").hidden) showWelcome(); }, 2200);
   if (window.claude && claude.use) {
     claude.use("sample").then((s) => { app.sample = s; if (!s) { $("line").textContent = T("Apri questa pagina in Claude per parlare con me.", "Open this page in Claude to talk with me."); } });
-    claude.use("dictation").then((d) => { if (!d) d = browserDictation(); app.dict = d; if (d) wireDictation(d); else $("hint").textContent = T("microfono non disponibile · input testuale, risposta vocale", "no microphone · text in, voice out"); });
+    claude.use("dictation").then((d) => { if (!d) d = browserDictation(); app.dict = d; if (d) { wireDictation(d); if (S.settings.listenOnOpen !== false) { app.auto = true; setTimeout(autoListen, 900); } } else $("hint").textContent = T("microfono non disponibile · input testuale, risposta vocale", "no microphone · text in, voice out"); });
     claude.use("tts").then((t) => { app.tts = t; });
   } else {
     $("line").textContent = "Apri questa pagina in Claude per parlare con me.";
