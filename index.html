@@ -240,6 +240,15 @@ button:active, .btn:active, .chip:active { transform: scale(.96); }
 .board-body > *:nth-child(2) { animation-delay: .05s; } .board-body > *:nth-child(3) { animation-delay: .1s; } .board-body > *:nth-child(n+4) { animation-delay: .14s; }
 .sheet:not([hidden]) { animation: aFadeUp .4s var(--ease-out) both; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+#liveBox { position: fixed; right: 16px; bottom: 96px; width: min(34vw, 260px); aspect-ratio: 4/3; z-index: 40; border: 1px solid var(--red); background: #000; box-shadow: 0 0 24px rgba(255,59,47,.25); animation: aFadeUp .4s var(--ease-out) both; }
+#liveBox video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+#liveBox .liveTag { position: absolute; left: 8px; top: 6px; font: 500 .6rem var(--font-mono); letter-spacing: .2em; color: var(--red); text-shadow: 0 0 6px #000; animation: livePulse 1.6s ease-in-out infinite; }
+#liveBox .liveX, #liveBox .liveFlip { position: absolute; top: 4px; width: 28px; height: 28px; border: 1px solid var(--line); background: rgba(0,0,0,.55); color: var(--fg); cursor: pointer; font-size: .8rem; }
+#liveBox .liveX { right: 4px; } #liveBox .liveFlip { right: 36px; }
+#liveBtn.on { border-color: var(--red); color: var(--red); box-shadow: 0 0 10px rgba(255,59,47,.4); }
+@keyframes livePulse { 50% { opacity: .35; } }
+@media (max-width: 700px) { #liveBox { width: 42vw; bottom: 150px; right: 10px; } }
 </style>
 
 <div class="boot" id="boot" aria-hidden="true">
@@ -254,7 +263,7 @@ button:active, .btn:active, .chip:active { transform: scale(.96); }
 
 <div class="app">
   <header>
-    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">2.0</span></div>
+    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">2.1</span></div>
     <div class="chips">
       <button class="chip" type="button" id="libChip" title="Libreria funzioni (Ctrl+K)">funzioni</button>
       <button class="chip" type="button" id="soundChip" title="Suoni per la concentrazione">suono · off</button>
@@ -319,6 +328,7 @@ button:active, .btn:active, .chip:active { transform: scale(.96); }
       <button class="icon" type="button" id="libBtn" title="Libreria funzioni (Ctrl+K)" aria-label="Libreria funzioni"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
       <input id="typeInput" placeholder="comando o domanda" aria-label="Scrivi ad Aurora">
       <button class="icon scan" type="button" id="scanBtn" title="Visione: inquadra un libro, un esercizio o la lavagna" aria-label="Visione con la fotocamera"><svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+      <button class="icon live" type="button" id="liveBtn" title="Telecamera dal vivo: Aurora ti guarda e vede quello che le mostri" aria-label="Telecamera dal vivo"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10.5 21 7v10l-5.5-3.5"/></svg></button>
       <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
       <button class="icon" type="button" id="attachBtn" title="Carica appunti: foto, PDF, testo" aria-label="Carica appunti"><svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg></button>
       <input type="file" id="fileInput" accept="image/*,.pdf,.txt,.md,.csv" multiple hidden>
@@ -625,6 +635,72 @@ Se la risposta contiene "FLOOD", "ERROR" o "within 65 seconds", aspetta 75 secon
     { name: "cancel_reminder", description: "Turn off one of Aurora's reminders by id (from list_reminders).", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, execute: cancelReminder },
   );
 
+  // ---------------------------------------------------------------- live camera (2.1): she keeps watching, sees every turn, speaks up when it matters
+  const live = { on: false, stream: null, video: null, box: null, timer: null, lastSaid: "", lastLook: 0 };
+  app.lastTalk = Date.now();
+  live.grab = () => new Promise((ok) => {
+    try { const v = live.video; if (!v || !v.videoWidth) return ok(null); const w = 640, h = Math.round(w * v.videoHeight / v.videoWidth);
+      const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(v, 0, 0, w, h); c.toBlob((b) => ok(b), "image/jpeg", 0.72); } catch { ok(null); }
+  });
+  live.stop = () => {
+    live.on = false; clearInterval(live.timer); live.timer = null;
+    try { live.stream && live.stream.getTracks().forEach((t) => t.stop()); } catch {} live.stream = null;
+    if (live.box) { live.box.remove(); live.box = null; live.video = null; } $("liveBtn") && $("liveBtn").classList.remove("on");
+  };
+  live.start = async (facing) => {
+    if (live.on) return true;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+    try { live.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing || "user", width: { ideal: 960 }, height: { ideal: 720 } }, audio: false }); }
+    catch (e) { live.stream = null; live.error = (e && e.name) || "error"; return false; }
+    const box = document.createElement("div"); box.id = "liveBox";
+    const v = document.createElement("video"); v.autoplay = true; v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.srcObject = live.stream; if ((facing || "user") === "environment") v.style.transform = "none";
+    const tag = document.createElement("div"); tag.className = "liveTag"; tag.textContent = T("● DAL VIVO", "● LIVE");
+    const x = document.createElement("button"); x.type = "button"; x.className = "liveX"; x.textContent = "✕"; x.onclick = () => { live.stop(); announce(T("Telecamera spenta.", "Camera off.")); };
+    const flip = document.createElement("button"); flip.type = "button"; flip.className = "liveFlip"; flip.textContent = "⟲"; flip.title = T("cambia telecamera", "switch camera");
+    flip.onclick = async () => { const f = live.facing === "environment" ? "user" : "environment"; live.stop(); live.facing = f; await live.start(f); };
+    box.append(v, tag, flip, x); document.body.appendChild(box); live.box = box; live.video = v; live.on = true; live.facing = facing || "user";
+    try { await v.play(); } catch {}
+    $("liveBtn") && $("liveBtn").classList.add("on");
+    live.timer = setInterval(live.watch, 5000);
+    return true;
+  };
+  // every ~30 s of silence she looks again; she speaks only if something is worth saying (distracted, tired, stuck, showing a page, waving)
+  live.watch = async () => {
+    if (!live.on || S.settings.liveWatch === false || !app.sample || app.busy || speakingNow() || live.looking) return;
+    if (Date.now() - app.lastTalk < 25000 || Date.now() - live.lastLook < 30000 || document.hidden) return;
+    live.looking = true; live.lastLook = Date.now();
+    try {
+      const img = await live.grab(); if (!img) return;
+      const lim = await app.sample.limits().catch(() => null); if (!lim || !lim.images) return;
+      const r = await app.sample(`You are Aurora, ${S.name || "the student"}'s study assistant, watching them through the camera while they study${app.focus ? " (a focus session is running on " + app.focus.subject + ")" : ""}. Your last remark: "${live.lastSaid || "none"}". Look at the image. If there is something worth saying now, reply with ONE short natural sentence in ${it() ? "Italian (tu, adult register)" : "English"}: they look distracted or are on the phone, they seem tired or asleep, they seem stuck or frustrated, they are holding up a page, exercise or screen for you (then read it and help), they wave or look at you expecting an answer, or they just sat back down. Do not repeat your last remark, do not describe the room. Otherwise reply exactly SKIP.`, { images: [img], cache: false });
+      const t = String((r && r.text) || "").trim();
+      if (t && !/^SKIP\b/i.test(t) && t.length < 400 && !app.busy) { live.lastSaid = t; history.push({ role: "assistant", content: t }); announce(t); app.lastTalk = Date.now(); }
+    } catch {} finally { live.looking = false; }
+  };
+  tools.push({ name: "camera", description: "Turn the live camera on or off. When on, Aurora sees the student (or what they show) with every message and keeps watching between messages, speaking up when useful. Use for 'guardami', 'accendi la telecamera', 'vedi questo', 'spegni la camera'. facing: user (front) or environment (back, to frame a book or the desk). watch: false to stop the unprompted remarks but keep seeing on each message.", inputSchema: { type: "object", properties: { action: { type: "string", enum: ["on", "off"] }, facing: { type: "string", enum: ["user", "environment"] }, watch: { type: "boolean" } }, required: ["action"] },
+    execute: async ({ action, facing, watch }) => {
+      if (typeof watch === "boolean") { S.settings.liveWatch = watch; save(); }
+      if (action === "off") { live.stop(); return "camera off"; }
+      if (facing && live.on && live.facing !== facing) live.stop();
+      const ok = await live.start(facing || "user");
+      return ok ? { camera: "on", seeing: true, watching: S.settings.liveWatch !== false, note: "from now on every message carries a fresh frame" } : { camera: "unavailable", reason: live.error || "no camera API", fallback: "ask them to tap the live-camera button; if the browser still refuses, use the photo button (scan) to send pictures" };
+    } });
+
+  // ---------------------------------------------------------------- do anything (2.1): run code, make any file, build missing abilities
+  const runCode = async ({ code }) => {
+    const logs = []; const con = { log: (...a) => logs.push(a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ")) };
+    const fn = new Function("console", "S", "math", `"use strict"; return (async () => {\n${String(code)}\n})();`);
+    const out = await Promise.race([fn(con, JSON.parse(JSON.stringify({ name: S.name, cards: S.cards, exams: S.exams, log: S.log, mistakes: S.mistakes, plan: S.plan || null })), window.math || null), new Promise((_, ko) => setTimeout(() => ko(new Error("timeout after 15 s")), 15000))]);
+    let res = out === undefined ? null : out; try { res = JSON.parse(JSON.stringify(res)); } catch { res = String(res); }
+    const txt = JSON.stringify({ result: res, console: logs.slice(-40) }); return txt.length > 12000 ? txt.slice(0, 12000) + "…(truncated)" : JSON.parse(txt);
+  };
+  tools.push(
+    { name: "run_code", description: "Run JavaScript in the page and get the result: exact calculations, statistics, simulations, conversions, data analysis of the student's data (S: cards, exams, log, mistakes, plan, read-only copy), generating tables or long text programmatically, solving puzzles, checking an answer by brute force. 'code' is the body of an async function: use return for the result and console.log for notes. math.js is available as 'math' when loaded. No network.", inputSchema: { type: "object", properties: { code: { type: "string" } }, required: ["code"] }, execute: runCode },
+    { name: "make_file", description: "Create any file and give it to the student to save: notes (.md, .txt), a summary or essay (.html styled, opens anywhere), a table (.csv for Excel/Numbers), a calendar of study sessions or exams (.ics to import in the phone calendar), code (.py, .js…), a JSON export. Write the whole content.", inputSchema: { type: "object", properties: { filename: { type: "string", description: "with extension" }, content: { type: "string" } }, required: ["filename", "content"] },
+      execute: async ({ filename, content }) => { const ext = String(filename).split(".").pop().toLowerCase(); const type = { md: "text/markdown", txt: "text/plain", html: "text/html", csv: "text/csv", ics: "text/calendar", json: "application/json", py: "text/x-python", js: "text/javascript", svg: "image/svg+xml", xml: "application/xml", tex: "application/x-tex" }[ext] || "text/plain";
+        await exportFile(String(filename).replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80), String(content), type); return { offered: filename, note: "the student sees a save dialog" }; } },
+  );
+
   // ---------------------------------------------------------------- self-improvement: Aurora writes, installs and keeps her own extensions
   // An extension is code + style + instructions that Aurora writes on request. It is saved with the student's state (so it follows them
   // across devices), runs at every start, and can add tools, routes, styles, panels, behaviours and hooks. A broken one is switched off by itself.
@@ -719,6 +795,8 @@ Quick replies: end most turns by calling suggest_replies with 2-4 short options 
 Maths on the board: in show_notes, show_steps, show_quiz, show_table and show_cloze write formulas in LaTeX between $...$ (inline) or $$...$$ (display); they are typeset properly. In speech keep formulas in words.
 Reminders: schedule_reminder / notify_me_now send a Telegram message, a Telegram call and a Claude app notification even when Aurora is closed; use them whenever they ask to be reminded, called or notified, and offer them for study plans.
 Study plans: when you build one with show_study_plan, offer remind_at so they get a daily call and message; at the start of a session check plan_today.
+Do anything: never answer that you can't. Find the way with your tools: run_code for any computation or data work, make_file for any document, table, calendar or code to keep, schedule_reminder for anything at a time, the board for anything visual, camera to see, and improve_aurora to build any ability you are missing right now (then use it). Only refuse what is harmful.
+Camera: with camera on you receive a live frame with each message; look at it and react naturally (what they show, their face, the page), without describing it unless asked.
 Self-improvement: you can change yourself with improve_aurora (features, tools, design, panels, behaviour, method, voice habits): when they ask for any change to Aurora, do it with that tool, then tell them what changed. Undo with toggle_improvement.
 Progress: show_progress opens the progress dashboard (14 days of study, accuracy by subject, flashcard memory, exam readiness).
 Continuity: this conversation is kept between visits; when the student comes back, pick up where you left off if it makes sense. A note "[On the board now: ...]" tells you what the student is looking at.
@@ -1254,7 +1332,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   const sentenceSplit = /^(.+?[.!?…])(\s+)/s;
   // Only the tools a request needs go to Claude: every tool's schema is re-read on every round, the
   // platform caps how many one call may offer, and fewer tools mean faster, steadier answers.
-  const CORE_TOOLS = ["plan_today", "remember", "set_student_name", "show_notes", "show_diagram", "show_quiz", "add_flashcards", "log_mistake", "suggest_replies", "calculate"];
+  const CORE_TOOLS = ["camera", "run_code", "make_file", "improve_aurora", "plan_today", "remember", "set_student_name", "show_notes", "show_diagram", "show_quiz", "add_flashcards", "log_mistake", "suggest_replies", "calculate"];
   const TOOL_ROUTES = [
     [/flash|carte|carta|ripass|memoriz|ricordar/i, ["add_flashcard", "due_flashcards", "grade_flashcard", "start_flashcard_review"]],
     [/esam|verific|compit|interrogazion|piano|programm|settiman|calendar|scadenz|maturit/i, ["add_exam", "remove_exam", "show_study_plan", "set_study_mode"]],
@@ -1265,6 +1343,8 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     [/modalit|interroga|feynman|lingua|ingles|frances|spagnol|tedesc|lampo|conversazion/i, ["set_study_mode"]],
     [/suono|pioggia|rumore|musica|silenzio/i, ["focus_sound"]],
     [/voce|voci/i, ["change_voice"]],
+    [/guard|telecamer|videocamer|camera|webcam|vedi|vedermi|mostro|inquadr/i, ["camera"]],
+    [/calcola|codice|programm|simul|statist|file|scarica|esporta|salva|calendario|csv|excel|pdf|documento|crea un/i, ["run_code", "make_file"]],
     [/ricord|promemoria|avvis|notific|chiamami|chiamata|sveglia|telegram|messaggio|alle \d|domani|stasera|ogni giorno/i, ["schedule_reminder", "notify_me_now", "list_reminders", "cancel_reminder"]],
     [/aurora|miglior|modific|cambia|aggiung|funzion|design|colore|interfaccia|grafica|estension|personalizz|vorrei che|fai che|toglie|rimuov/i, ["improve_aurora", "list_improvements", "toggle_improvement", "self_review"]],
     [/oggi|piano|programma|cosa studio|a che punto|sessione di/i, ["plan_today", "show_study_plan"]],
@@ -1293,7 +1373,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   };
 
   const ask = async (text) => {
-    text = (text || "").trim(); if (!text) return;
+    text = (text || "").trim(); if (!text) return; app.lastTalk = Date.now();
     for (const h of EXT.before) { try { const v = h.fn(text); if (typeof v === "string" && v.trim()) text = v.trim(); } catch {} }
     if (app.busy) { app.queue = text; $("heard").textContent = T("in coda › ", "queued › ") + text; return; }
     if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Pausa. Tocca il quadrante quando vuoi riprendere.", "All right, I'll pause. Tap me whenever you like.")); return; }
@@ -1316,7 +1396,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     try {
       const wrapped = [...tools, ...EXT.tools].map((t) => ({ ...t, execute: async (input) => { app.lastTool = t.name; setState("tool", { add_flashcard: T("flashcard salvata", "flashcard saved"), start_study_session: T("timer avviato", "timer started"), show_diagram: T("schema in costruzione", "building diagram"), show_notes: T("sintesi in corso", "writing summary"), show_table: T("tabella in corso", "building table"), read_material: T("lettura materiali", "reading materials") }[t.name]); return t.execute(input || {}); } }));
       const power = lvl ? {} : S.settings.power === "max" ? { modelTier: "complex" } : { modelTier: "default" };
-      const imgs = pendingImages; pendingImages = [];
+      const imgs = pendingImages; pendingImages = []; if (live.on) { const fr = await live.grab(); if (fr) imgs.push(fr); }
       let imageOpt = {};
       if (imgs.length && lvl < 2) { try { const lim = await app.sample.limits(); if (lim && lim.images) imageOpt = { images: imgs.slice(0, 5) }; else $("heard").textContent = T("(qui non posso vedere le foto: incolla il testo)", "(I can't see photos here: paste the text)"); } catch {} }
       let maxTools = 0; try { const lim = await app.sample.limits(); maxTools = (lim && lim.tools && lim.tools.maxCount) || 0; } catch {}
@@ -1495,6 +1575,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       if (moved < 6 && $("board").classList.contains("g3")) { const n = G3.tap(e.clientX, e.clientY); if (n) ask(T(`Spiegami "${n.label}" nel contesto di "${n.title}"${n.linked.length ? " e il suo legame con " + n.linked.slice(0, 3).join(", ") : ""}.`, `Explain "${n.label}" in the context of "${n.title}"${n.linked.length ? " and how it links to " + n.linked.slice(0, 3).join(", ") : ""}.`)); } }); bb.addEventListener("pointercancel", () => { dragging = null; }); } $("bPrev").onclick = () => showBoard(boardIdx - 1); $("bNext").onclick = () => showBoard(boardIdx + 1); $("bSave").onclick = saveBoardItem;
   $("attachBtn").onclick = () => $("fileInput").click();
   $("scanBtn").onclick = () => $("camInput").click();
+  $("liveBtn").onclick = async () => { if (live.on) { live.stop(); announce(T("Telecamera spenta.", "Camera off.")); return; } const ok = await live.start("user"); if (ok) announce(T("Ti vedo. Parlami pure: guardo anche quello che mi mostri.", "I can see you. Talk to me: I also see what you show me.")); else { announce(T("Il browser non mi dà la telecamera dal vivo qui: ti apro la fotocamera per una foto.", "The browser won't give me the live camera here: opening the camera for a photo.")); $("camInput").setAttribute("capture", "user"); $("camInput").click(); setTimeout(() => $("camInput").setAttribute("capture", "environment"), 3000); } };
   $("camInput").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; if (!files.length) return; setState("tool", T("analisi visiva…", "visual analysis…")); addFiles(files, T("Ho inquadrato questo con la fotocamera. Dimmi in una riga cosa vedi, poi aiutami a studiarlo.", "I pointed the camera at this. Tell me in one line what you see, then help me study it.")); };
   // ---------------------------------------------------------------- voice lab: hear every voice, pick one
   const sampleLine = () => T(`${S.name ? S.name + ", " : ""}sono Aurora. Dimmi l'argomento e la data dell'esame: impostiamo il piano di lavoro.`, `${S.name ? S.name + ", " : ""}this is Aurora. Tell me the topic and the exam date and we'll set the plan.`);
