@@ -269,6 +269,15 @@ body.boardFull #liveBox { z-index: 70; }
 .setfoot { position: sticky; bottom: -19px; background: rgb(8,9,11); padding: 8px 0; }
 body.trading { --red: #19e68c; --red-dim: rgba(25,230,140,.45); }
 body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: livePulse 2.4s ease-in-out infinite; }
+
+/* 4.1: one tap starts everything when the browser holds back sound and microphone */
+#tapGate { position: fixed; inset: 0; z-index: 90; display: grid; place-items: end center; padding-bottom: max(11vh, 76px); background: linear-gradient(to top, rgba(6,7,8,.9), rgba(6,7,8,.12) 60%); cursor: pointer; -webkit-tap-highlight-color: transparent; animation: aFadeUp .5s var(--ease-out) both; }
+#tapGate .tg-in { display: grid; justify-items: center; gap: 8px; text-align: center; max-width: min(440px, calc(100vw - 32px)); padding: 18px 22px; background: rgba(8,9,11,.96); border: 1px solid var(--line-strong); box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+#tapGate em { font-style: normal; font-family: var(--font-body); font-weight: 300; font-size: 1.45rem; color: var(--fg); }
+#tapGate b { font: 500 .8rem var(--font-mono); letter-spacing: .28em; text-transform: uppercase; color: var(--fg); }
+#tapGate small { color: var(--muted); font-size: .86rem; line-height: 1.4; }
+#tapGate .tg-ring { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--red); box-shadow: 0 0 18px rgba(255,59,47,.45); animation: tgPulse 1.6s ease-in-out infinite; }
+@keyframes tgPulse { 0%, 100% { transform: scale(.85); opacity: .6; } 50% { transform: scale(1.08); opacity: 1; } }
 </style>
 
 <div class="boot" id="boot" aria-hidden="true">
@@ -282,9 +291,10 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   <span style="animation-delay:.8s">[ -- ] in attesa di istruzioni</span>
 </div>
 
+<div id="tapGate" hidden role="button" tabindex="0" aria-label="Tocca per attivare Aurora"><div class="tg-in"><span class="tg-ring"></span><em>Cosa studiamo oggi?</em><b>Tocca per attivare Aurora</b><small>Il browser vuole un tocco prima di lasciarla parlare e ascoltare. Un tocco solo: poi ti saluta e resta in ascolto.</small></div></div>
 <div class="app">
   <header>
-    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">4.0</span></div>
+    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">4.1</span></div>
     <div class="chips">
       <span class="chip" id="tradeChip" hidden>trading</span>
       <button class="chip" type="button" id="libChip" title="Libreria funzioni (Ctrl+K)">funzioni</button>
@@ -1184,7 +1194,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     return lockedVoice;
   };
   const engine = () => (app.tts && S.settings.voice !== "device" && !S.settings.auto ? "claude" : "device");
-  let speakChain = Promise.resolve(), pendingLines = 0;
+  let speakChain = Promise.resolve(), pendingLines = 0, speakGen = 0;
   const speakLine = (text) => {
     text = text.replace(/[*_#`>|]/g, "").trim(); if (!text) return;
     pendingLines++; setState("speaking"); G3.say(text);
@@ -1203,14 +1213,15 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     deviceSay(text, done);
   };
   const deviceSay = (text, done) => {
-    speakChain = speakChain.then(() => new Promise((res) => {
+    const gen = speakGen;
+    speakChain = speakChain.then(() => (gen !== speakGen ? undefined : new Promise((res) => {
       const u = new SpeechSynthesisUtterance(text); const v = deviceVoice();
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = it() ? "it-IT" : "en-US";
-      u.rate = Number(S.settings.rate); u.pitch = 1; let fin = false; const end = () => { if (fin) return; fin = true; res(); done(); };
-      u.onstart = () => { app.voiceOk = true; }; u.onend = end; u.onerror = end;
+      u.rate = Number(S.settings.rate); u.pitch = 1; let fin = false; const end = () => { if (fin) return; fin = true; res(); if (gen === speakGen) done(); };
+      u.onstart = () => { app.voiceOk = true; app.speechAt = performance.now(); }; u.onend = end; u.onerror = end;
       try { if (synth.paused) synth.resume(); } catch {}
       synth.speak(u); setTimeout(() => { if (!synth.speaking && !synth.pending) end(); }, 12000 + text.length * 120);
-    }));
+    })));
   };
   const CLAUDE_VOICES = ["airy", "buttery", "rounded", "glassy"];
   const CLAUDE_NAMES = { airy: "Claude Aria", buttery: "Claude Velluto", rounded: "Claude Rotonda", glassy: "Claude Cristallo" };
@@ -1226,7 +1237,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     }
     save(); return voiceName();
   };
-  const hush = () => { try { app.tts && app.tts.stop(); } catch {} try { synth && synth.cancel(); } catch {} pendingLines = 0; muteUntil = Date.now() + 300; };
+  const hush = () => { try { app.tts && app.tts.stop(); } catch {} try { synth && synth.cancel(); } catch {} speakGen++; speakChain = Promise.resolve(); pendingLines = 0; muteUntil = Date.now() + 300; };
   const afterSpeaking = () => {
     muteUntil = Date.now() + 700; // let the room go quiet: never answer her own echo
     if (app.state === "speaking") setState(dictActive ? "listening" : "idle");
@@ -1261,7 +1272,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     let started; try { started = app.dict.start({ language: S.settings.lang === "en" ? "en-US" : "it-IT" }); } catch (e) { started = Promise.reject(e); }
     Promise.resolve(started).then(() => { app.dictStarting = false; }, (e) => {
       app.dictStarting = false;
-      if (auto || (e && e.code === "no_gesture")) { if (!dictActive && !app.busy && !speakingNow()) setState("tap", T("tocca per parlare", "tap to talk")); return; }
+      if (auto || (e && e.code === "no_gesture")) { if (!dictActive && !app.busy && !speakingNow()) setState("tap", T("tocca per parlare", "tap to talk")); if (auto && !app.lastGesture) { const g = $("tapGate"); if (g) g.hidden = false; } return; }
       if (e && e.code === "not_granted") { app.dict = null; if (!quiet) startListening(true); else setState("idle", T("tocca Aurora per parlare", "tap Aurora to talk")); return; }
       if (app.state === "listening") setState("idle");
     });
@@ -2035,7 +2046,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   // iPhone and Safari only let a page speak after a touch: the first touch unlocks the voice and the focus sounds
   const unlockVoice = () => {
     try { if (sndCtx && sndCtx.state === "suspended") sndCtx.resume(); } catch {}
-    if (app.voiceOk || !synth || synth.speaking || pendingLines) return;
+    if (app.voiceOk || app.greetPending || !synth || synth.speaking || pendingLines) return;
     try { const u = new SpeechSynthesisUtterance("."); u.volume = 0.01; u.rate = 2; u.lang = it() ? "it-IT" : "en-US"; u.onstart = () => { app.voiceOk = true; }; synth.speak(u); } catch {}
   };
   ["touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, unlockVoice, { capture: true }));
@@ -2099,20 +2110,25 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   // a first touch or key press: if they refuse, the very first touch anywhere opens the microphone, plays the start-up sound
   // and says the greeting, all at once. After a time limit or a tab switch the microphone reopens by itself.
   const greetText = () => T("Cosa studiamo oggi?", "What are we studying today?");
+  const gate = (on) => { const g = $("tapGate"); if (g) g.hidden = !on; };
   const sayGreeting = () => { app.greetPending = false; app.greeted = true; $("line").textContent = greetText(); speakLine(greetText()); };
+  // first try with no touch at all: allowed in the installed app on Android, in desktop apps, in browsers that already trust the page
   const greet = () => {
-    if (app.greeted) return; $("line").textContent = greetText();
-    const ua = navigator.userActivation;
-    if (ua && !ua.hasBeenActive) { app.greetPending = true; if (!dictActive) setState("tap", T("tocca per iniziare", "tap to start")); return; }
-    sayGreeting();
+    if (app.greeted || app.greetPending) return; $("line").textContent = greetText();
+    const tryAt = performance.now(); sayGreeting();
+    setTimeout(() => { if ((app.speechAt || 0) >= tryAt || (app.tts && engine() === "claude" && app.state === "speaking")) return; // she is speaking
+      app.greeted = false; app.greetPending = true; hush(); if (!dictActive) setState("tap", T("tocca per iniziare", "tap to start")); gate(true); }, 1400);
   };
+  // the first real touch, click or key starts everything the browser was holding back: sound, greeting, microphone
   const onGesture = (e) => {
-    const t = e && e.target; const onOrb = !!(t && t.closest && t.closest("#orb"));
-    SFX.unlock();
-    if (app.greetPending) { sayGreeting(); if (onOrb) app.skipOrbClick = performance.now(); }
-    if (S.settings.listenOnOpen !== false && app.auto !== false && app.dict && !dictActive && !app.dictStarting && !app.busy) { startListening(true, false, !onOrb); if (onOrb) app.skipOrbClick = performance.now(); }
+    const now = performance.now(); if (now - (app.lastGesture || 0) < 450) return; app.lastGesture = now;
+    const t = e && e.target; const onOrb = !!(t && t.closest && t.closest("#orb")); const onGate = !!(t && t.closest && t.closest("#tapGate"));
+    SFX.unlock(); if (onGate) setTimeout(() => gate(false), 420); else gate(false);
+    if (app.greetPending) { sayGreeting(); if (onOrb) app.skipOrbClick = now; }
+    if (S.settings.listenOnOpen !== false && app.auto !== false && app.dict && !dictActive && !app.dictStarting && !app.busy) { startListening(true, false, !(onOrb || onGate)); if (onOrb) app.skipOrbClick = now; }
+    else if (onGate && !app.dict) startListening(true);
   };
-  ["pointerup", "keydown"].forEach((ev) => document.addEventListener(ev, onGesture, { capture: true }));
+  ["touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, onGesture, { capture: true }));
   const autoListen = () => { if (S.settings.listenOnOpen === false || app.auto === false || !app.dict || dictActive || app.dictStarting || app.busy || document.hidden) return; startListening(false, true); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(autoListen, 300); });
 
@@ -3103,7 +3119,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     $("pMode").textContent = app.mode; $("pName").textContent = S.name || T("Studente", "Student");
   };
   setInterval(tick, 1000); tick();
-  SFX.boot(); setTimeout(greet, reduced ? 300 : 1700);
+  SFX.boot(); setTimeout(greet, reduced ? 200 : 1100);
   setTimeout(() => { $("boot").classList.add("done"); setTimeout(() => { $("boot").hidden = true; }, 700); }, reduced ? 200 : 1500);
   if (synth) synth.onvoiceschanged = () => { lockedVoice = null; render(); };
 
