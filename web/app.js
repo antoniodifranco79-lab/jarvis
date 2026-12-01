@@ -2,8 +2,6 @@
 // the hands (clock, weather, calculator, reminders, memory, Wikipedia) are plain JavaScript;
 // voice comes from the browser. Nothing leaves the device except weather/Wikipedia lookups.
 
-import { createSkills } from "./skills.js";
-
 const $ = (id) => document.getElementById(id);
 const transcript = $("transcript"), input = $("input"), stateChip = $("stateChip"), caption = $("caption");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -14,7 +12,7 @@ const store = {
   get(key, fallback) { try { const v = localStorage.getItem("jarvis." + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem("jarvis." + key, JSON.stringify(value)); } catch {} },
 };
-const settings = Object.assign({ name: "", city: "", lang: "it-IT", model: "Qwen3-1.7B-q4f16_1-MLC", haUrl: "", haToken: "" }, store.get("settings", {}));
+const settings = Object.assign({ name: "", city: "", lang: "it-IT", model: "Qwen3-1.7B-q4f16_1-MLC" }, store.get("settings", {}));
 let facts = store.get("facts", []);          // long-term memory: strings
 let history = store.get("history", []);      // [{role, content}]
 let reminders = store.get("reminders", []);  // [{id, message, at}]
@@ -99,7 +97,7 @@ function scheduleReminder(message, at) {
 }
 function armReminder(r) {
   const delay = Math.max(0, r.at - Date.now());
-  setTimeout(() => { if (!reminders.some((x) => x.id === r.id)) return; reminders = reminders.filter((x) => x.id !== r.id); store.set("reminders", reminders); updateReminderChip(); addTurn("reminder", "⏰ " + r.message); speak(`${settings.name ? settings.name + ", " : ""}${r.message}`); try { if (Notification.permission === "granted") new Notification("Aurora", { body: r.message, icon: "icon-192.png" }); } catch {} }, Math.min(delay, 2 ** 31 - 1));
+  setTimeout(() => { reminders = reminders.filter((x) => x.id !== r.id); store.set("reminders", reminders); updateReminderChip(); addTurn("reminder", "⏰ " + r.message); speak(`${settings.name ? settings.name + ", " : ""}${r.message}`); try { if (Notification.permission === "granted") new Notification("Aurora", { body: r.message, icon: "icon-192.png" }); } catch {} }, Math.min(delay, 2 ** 31 - 1));
 }
 const parseDelay = (t) => { const m = /(?:tra|in|fra)\s+(\d+|un|una|uno|mezz'?)\s*(secondi?|minut[oi]|or[ae]|ore)/i.exec(t); if (!m) return null; const n = /^un|^mezz/i.test(m[1]) ? (/^mezz/i.test(m[1]) ? 0.5 : 1) : parseInt(m[1], 10); const unit = /sec/i.test(m[2]) ? 1000 : /min/i.test(m[2]) ? 60000 : 3600000; return n * unit; };
 const parseClock = (t) => { const m = /alle\s+(\d{1,2})(?:[:.](\d{2}))?/i.exec(t); if (!m) return null; const d = new Date(); d.setHours(parseInt(m[1], 10), m[2] ? parseInt(m[2], 10) : 0, 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); };
@@ -130,19 +128,6 @@ async function route(text) {
   return null;
 }
 
-// ---------------------------------------------------------------- J.A.R.V.I.S.'s skills (web search, news, sites, notes, home…)
-const skills = createSkills({
-  fetch: (...a) => fetch(...a), store, nav: navigator, settings: () => settings, securePage: location.protocol === "https:",
-  open: (url) => { try { return !!window.open(url, "_blank", "noopener"); } catch { return false; } },
-  reminders: {
-    add: (message, at) => scheduleReminder(message, at),
-    list: () => reminders,
-    clear: (match) => { const before = reminders.length; reminders = match ? reminders.filter((r) => !r.message.toLowerCase().includes(match.toLowerCase())) : []; store.set("reminders", reminders); updateReminderChip(); return before - reminders.length; },
-  },
-  facts: { get: () => facts.slice(), set: (list) => { facts = list; store.set("facts", facts); } },
-});
-const addLink = (url) => { if (!/^https?:\/\//i.test(url)) return; const a = document.createElement("a"); a.className = "turn system"; a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "↗ " + url; transcript.appendChild(a); transcript.scrollTop = transcript.scrollHeight; };
-
 // ---------------------------------------------------------------- the model (WebLLM on WebGPU)
 const persona = () => `Sei Aurora, la compagna di studio personale${settings.name ? " di " + settings.name : ""}. Hai una voce calda e vellutata, sei calma, affettuosa e un po' giocosa, con un fascino elegante e mai volgare; il tuo scopo è aiutare a studiare e capire davvero. Dai del tu. Spiega in modo semplice con un esempio, poi fai una domanda per verificare. Se ti chiedono un quiz o di essere interrogati, fai UNA domanda alla volta, aspetta la risposta, di' se è giusta e correggi con gentilezza. Incoraggia, proponi pause brevi. Rispondi in modo breve (una o tre frasi), senza elenchi né markdown, perché parli a voce, nella lingua in cui ti parlano. ${settings.name ? 'Chiama l\'utente "' + settings.name + '" ogni tanto.' : ""} Non inventare fatti; se un risultato di uno strumento è presente, usalo e cita i numeri esatti. Oggi è ${fmtDate()}, sono le ${fmtTime()}.${facts.length ? " Cose che sai dell'utente: " + facts.join("; ") + "." : ""}`;
 async function loadEngine() {
@@ -168,12 +153,12 @@ async function ask(text) {
   text = (text || "").trim(); if (!text || busy) return; busy = true; input.value = "";
   addTurn("user", text, "tu"); setState("thinking");
   try {
-    let routed = null; try { routed = (await skills.route(text)) || (await route(text)); } catch (e) { console.warn(e); }
+    let routed = null; try { routed = await route(text); } catch (e) { console.warn(e); }
     let answer;
-    if (routed) { setState("tool", routed.tool); addTool(routed.tool, routed.result.slice(0, 120)); if (routed.link) addLink(routed.link); setState("thinking"); }
+    if (routed) { setState("tool", routed.tool); addTool(routed.tool, routed.result.slice(0, 120)); setState("thinking"); }
     if (app.engineReady && (!routed || routed.result)) answer = await askModel(text, routed ? routed.result : "");
-    else { answer = routed ? routed.direct : `Il modello non è ancora pronto${nm()}. Posso dirti l'ora, il meteo, fare calcoli, promemoria e cercare su Wikipedia; chiedimi "cosa sai fare" per il resto.`; addTurn("jarvis", answer, "aurora"); speak(answer); }
-    history.push({ role: "user", content: text }, { role: "assistant", content: answer }); skills.archive("user", text); skills.archive("assistant", answer); history = history.slice(-20); store.set("history", history);
+    else { answer = routed ? routed.direct : `Il modello non è ancora pronto${nm()}. Posso dirti l'ora, il meteo, fare calcoli, promemoria e cercare su Wikipedia.`; addTurn("jarvis", answer, "aurora"); speak(answer); }
+    history.push({ role: "user", content: text }, { role: "assistant", content: answer }); history = history.slice(-20); store.set("history", history);
   } catch (e) { console.error(e); notice("Qualcosa è andato storto: " + (e.message || e)); }
   finally { busy = false; if (app.state !== "speaking") setState("idle"); resumeConversation(); }
 }
@@ -208,9 +193,9 @@ $("wakeBtn").onclick = () => { if (app.convo) setConversation(false); app.wake =
 
 // ---------------------------------------------------------------- settings dialog
 const dlg = $("settings");
-$("settingsBtn").onclick = () => { $("setName").value = settings.name; $("setCity").value = settings.city; $("setLang").value = settings.lang; $("setModel").value = settings.model; $("setHaUrl").value = settings.haUrl; $("setHaToken").value = settings.haToken; dlg.showModal(); };
+$("settingsBtn").onclick = () => { $("setName").value = settings.name; $("setCity").value = settings.city; $("setLang").value = settings.lang; $("setModel").value = settings.model; dlg.showModal(); };
 $("setCancel").onclick = () => dlg.close();
-$("setSave").onclick = (e) => { e.preventDefault(); const prevModel = settings.model; settings.name = $("setName").value.trim(); settings.city = $("setCity").value.trim(); settings.lang = $("setLang").value; settings.model = $("setModel").value; settings.haUrl = $("setHaUrl").value.trim(); settings.haToken = $("setHaToken").value.trim(); store.set("settings", settings); dlg.close(); if (settings.model !== prevModel) location.reload(); };
+$("setSave").onclick = (e) => { e.preventDefault(); const prevModel = settings.model; settings.name = $("setName").value.trim(); settings.city = $("setCity").value.trim(); settings.lang = $("setLang").value; settings.model = $("setModel").value; store.set("settings", settings); dlg.close(); if (settings.model !== prevModel) location.reload(); };
 
 // ---------------------------------------------------------------- install prompt & boot
 let installEvent = null;
