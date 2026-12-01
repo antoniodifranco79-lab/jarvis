@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recedi dal contratto, Aurora</title>
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../aurora-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="wrap top"><a class="brand" href="./">Aurora</a><nav aria-label="Pagina"><a href="./">Torna alla pagina principale</a></nav></header>
+<main class="wrap legal">
+  <h1>Recedi dal contratto qui</h1>
+  <p class="draft" data-draft>Questa funzione si attiva insieme alle vendite, quando sono inseriti i dati del venditore.</p>
+  <p>Hai 14 giorni dall'acquisto per recedere dal Pass Orale, senza dare spiegazioni: ti rimborsiamo l'intero importo con lo stesso metodo di pagamento, entro 14 giorni dalla richiesta.</p>
+  <p>Compila i campi e premi «Conferma recesso». Si apre un'email già scritta al venditore: inviala. Ti mostriamo anche il testo della richiesta, da conservare.</p>
+
+  <form class="form" id="recessoForm" novalidate>
+    <label>Nome e cognome <input id="rName" autocomplete="name" required></label>
+    <label>Email usata per l'acquisto <input id="rEmail" type="email" autocomplete="email" required></label>
+    <label>Numero della ricevuta (facoltativo) <input id="rOrder"></label>
+    <label>Data dell'acquisto (facoltativa) <input id="rDate" type="date"></label>
+    <button class="btn btn-ink" type="submit">Conferma recesso</button>
+  </form>
+  <p class="done hidden" id="recessoOff">Le vendite non sono ancora aperte, quindi non c'è nessun contratto da cui recedere.</p>
+  <div class="done hidden" id="recessoDone" role="status">
+    <p><strong>Richiesta di recesso pronta.</strong> Invia l'email che si è aperta. Se non si è aperta, scrivi a <a data-email href="#">[email di supporto]</a> con questo testo:</p>
+    <pre data-receipt style="white-space:pre-wrap;font:inherit;margin:12px 0"></pre>
+    <button class="btn btn-line" type="button" id="recessoSave">Salva una copia</button>
+  </div>
+</main>
+<footer class="wrap"><p class="row" data-seller-line>Dati del venditore in arrivo.</p></footer>
+<script src="config.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
