@@ -264,7 +264,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
 
 <div class="app">
   <header>
-    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">3.0</span></div>
+    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">3.1</span></div>
     <div class="chips">
       <span class="chip" id="tradeChip" hidden>trading</span>
       <button class="chip" type="button" id="libChip" title="Libreria funzioni (Ctrl+K)">funzioni</button>
@@ -338,7 +338,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
       <input type="file" id="fileInput" accept="image/*,.pdf,.txt,.md,.csv" multiple hidden>
       <button class="icon" type="button" id="setBtn" title="Impostazioni" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     </form>
-    <div class="hint" id="hint">tocca il quadrante per parlare · tocca di nuovo per interrompere · ◎ visione · ☰ esami, flashcard, diario</div>
+    <div class="hint" id="hint">tocca Aurora per parlare · tocca di nuovo per interrompere · ◎ visione · ☰ esami, flashcard, diario</div>
   </footer>
 </div>
 
@@ -378,6 +378,9 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   <nav class="setnav" aria-label="Sezioni"><a href="#sGen">Generale</a><a href="#sData">Cervello e dati</a><a href="#sRem">Promemoria</a><a href="#sExt">Miglioramenti</a><a href="#sSec">Sicurezza</a><a href="#sPers">Personale</a></nav>
   <h3 class="seth" id="sGen">Generale</h3>
   <p id="diag" style="margin:0;font-family:var(--font-mono);font-size:.72rem;letter-spacing:.04em;color:var(--muted)"></p>
+  <label>Aspetto di Aurora
+    <select id="setAvatar"><option value="face">Volto 3D olografico</option><option value="orb">Nucleo energetico con anelli</option></select>
+  </label>
   <label>Grafica 3D
     <select id="setFx"><option value="full">Completa (bagliore cinematografico)</option><option value="lite">Leggera (più veloce)</option><option value="off">Spenta (quadrante 2D)</option></select>
   </label>
@@ -431,7 +434,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max", store: "claude", tradingEnabled: false, extConfirm: false } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max", store: "claude", tradingEnabled: false, extConfirm: false, avatar: "face" } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -781,6 +784,8 @@ Se la risposta contiene "FLOOD", "ERROR" o "within 65 seconds", aspetta 75 secon
     if (e.key.toLowerCase() !== "f" || e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
     if ($("board").hidden && !S.board.length) return; e.preventDefault(); boardFull();
   });
+  tools.push({ name: "set_appearance", description: "Change how Aurora looks in the centre: her 3D holographic face, or the energy core with rings. Use for 'mostrami la tua faccia', 'torna al nucleo', 'cambia aspetto'.", inputSchema: { type: "object", properties: { look: { type: "string", enum: ["face", "orb"] } }, required: ["look"] },
+    execute: ({ look }) => { S.settings.avatar = look === "orb" ? "orb" : "face"; save(); return { appearance: S.settings.avatar, note: G3.ready ? "changed" : "3D is off on this device: turn on 3D graphics in Settings" }; } });
   tools.push({ name: "board_fullscreen", description: "Open the board full screen (or back to normal). Use for 'lavagna a tutto schermo', 'ingrandisci la lavagna', 'schermo intero'.", inputSchema: { type: "object", properties: { on: { type: "boolean" } } },
     execute: ({ on = true }) => (S.board.length || !$("board").hidden ? { full_screen: boardFull(on !== false) } : { full_screen: false, note: "the board is empty: show something first" }) });
 
@@ -1716,6 +1721,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     [/voce|voci/i, ["change_voice"]],
     [/progett|attivit|tesina|tesi\b|lavoro di gruppo|obiettiv|to-?do|cose da fare|idea/i, ["create_project", "project_add", "project_update", "list_projects", "show_project", "delete_project"]],
     [/schermo intero|tutto schermo|ingrandisci|a tutto|fullscreen/i, ["board_fullscreen"]],
+    [/faccia|volto|aspetto|nucleo|anelli|ologramma/i, ["set_appearance"]],
     [/telegram/i, ["set_telegram"]],
     [/guard|telecamer|videocamer|camera|webcam|vedi|vedermi|mostro|inquadr/i, ["camera"]],
     [/calcola|codice|programm|simul|statist|file|scarica|esporta|salva|calendario|csv|excel|pdf|documento|crea un/i, ["run_code", "make_file"]],
@@ -1754,7 +1760,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     if (app.busy) { app.queue = text; $("heard").textContent = T("in coda › ", "queued › ") + text; return; }
     if (TRADE_ON.test(text) && tradeAllowed()) { setTrading(true); $("heard").textContent = text; const t = tradeState(); announce(T(`Modalità trading attiva. Capitale ${t.real ? "reale" : "di prova"} ${t.capital} ${t.currency}, rischio ${t.risk} per cento a operazione. Dimmi un titolo da analizzare, oppure chiedimi la situazione del mercato.`, "Trading mode on. Name a ticker to analyse, or ask me for the market picture.")); return; }
     if (app.trading && TRADE_OFF.test(text)) { setTrading(false); $("heard").textContent = text; announce(T("Fatto, chiudo il trading. Torniamo a studiare: da dove riprendiamo?", "Trading closed. Back to studying: where do we pick up?")); return; }
-    if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Pausa. Tocca il quadrante quando vuoi riprendere.", "All right, I'll pause. Tap me whenever you like.")); return; }
+    if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Pausa. Tocca Aurora quando vuoi riprendere.", "All right, I'll pause. Tap me whenever you like.")); return; }
     if (!app.sample) { $("line").textContent = T("Per risponderti mi serve il permesso di usare Claude da questa pagina. Ricarica e consenti quando te lo chiede.", "I need permission to use Claude from this page. Reload and allow it when asked."); return; }
     app.replies = []; $("replies").hidden = true; app.busy = true; app.auto = true; hush(); $("heard").textContent = text; setState("thinking"); G3.hear(text); G3.endHear();
     const bctx = boardContext();
@@ -2014,13 +2020,14 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   $("newChat").onclick = () => { history = []; app.replies = []; save(); renderReplies(); renderLog(); $("line").textContent = T("Nuova sessione. Materia e obiettivo?", "Fresh start. What are we studying?"); };
   $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setFx").value = S.settings.fx || "full"; $("diag").textContent = diagnosis(); $("setLevel").value = S.settings.level || "superiori"; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); fillSettings3(); openSheet("setSheet", true); };
   $("closeSet").onclick = () => openSheet("setSheet", false);
-  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, fx: $("setFx").value, level: $("setLevel").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim(), extConfirm: $("setExtConfirm").checked, tradingEnabled: $("setTrading").checked });
+  const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, fx: $("setFx").value, level: $("setLevel").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim(), extConfirm: $("setExtConfirm").checked, tradingEnabled: $("setTrading").checked, avatar: $("setAvatar").value });
     { const st = $("setStore").value; if (st !== S.settings.store) { S.settings.store = st; $("dataMsg").textContent = st === "local" ? T("Da ora i dati restano solo su questo dispositivo.", "Data now stays on this device only.") : T("Da ora i dati si sincronizzano con Claude.", "Data now syncs with Claude."); if (st === "claude" && docRef) docRef.set({ json: JSON.stringify(S) }).catch(() => {}); } }
     { const t = tradeState(); const cap = Number($("setCap").value), rk = Number($("setRisk").value); if (cap > 0 && cap !== t.capital) { t.capital = cap; if (!t.paper.history.length) t.paper.cash = cap; } if (rk > 0) t.risk = Math.min(5, rk); }
     if (S.settings.voice !== "device" && S.settings.auto) S.settings.auto = false; // a Claude voice can't speak with the microphone open
     lockedVoice = null; };
   // ---------------------------------------------------------------- settings 3.0: data, backups, extensions, reminders, personal
   const fillSettings3 = () => {
+    $("setAvatar").value = S.settings.avatar || "face";
     $("setStore").value = S.settings.store || "claude"; $("setExtConfirm").checked = !!S.settings.extConfirm; $("setTrading").checked = !!S.settings.tradingEnabled;
     const t = tradeState(); $("setCap").value = t.capital; $("setRisk").value = t.risk; $("dataMsg").textContent = ""; renderExtBox();
   };
@@ -2119,6 +2126,164 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     const setHeight = (sp, h) => sp.scale.set(h * sp.userData.aspect, h, 1);
     const dispose = (o) => { o.traverse?.((n) => { n.geometry?.dispose(); if (n.material) { n.material.map?.dispose(); n.material.dispose(); } }); };
 
+    // ------------------------------------------------ Aurora's face (3.1): a holographic bust of light points and lines
+    // Built procedurally (no model file): a head shaped with gaussian bumps and dents (brow, eye sockets, nose, cheekbones,
+    // lips, chin), lit by a key light so the features read, almond eyes that blink and follow you, lips and a jaw that
+    // move while she speaks, long hair that sways, neck and shoulders. A scanning band crosses her face while she thinks.
+    let face = null;
+    const FS = 1.5, FY = 0.42, EPS = 0.012;
+    const gauss = (a, b) => Math.exp(-(a * a + b * b));
+    const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+    // unit-sphere direction -> head surface (world units), with the jaw weight
+    const headRaw = (x, y, z) => {
+      let X = x * 0.75, Y = y * 1.02, Z = z * 0.86;
+      if (y < -0.08) { const t = smooth(-0.08, -1, y); X *= 1 - 0.12 * t - 0.34 * smooth(-0.5, -1, y); Z *= 1 - 0.14 * t; }
+      if (y > 0.5) { const t = smooth(0.5, 1, y); X *= 1 - 0.06 * t; }
+      if (z < -0.15) Z *= 1.1;
+      const u = x, v = y, au = Math.abs(u); let d = 0;
+      d += 0.16 * gauss(u / 0.085, (v + 0.06) / 0.25);            // nose bridge and body
+      d += 0.09 * gauss(u / 0.09, (v + 0.22) / 0.075);            // nose tip
+      d += 0.035 * gauss((au - 0.09) / 0.05, (v + 0.25) / 0.05);  // nostrils
+      d -= 0.1 * gauss((au - 0.34) / 0.15, (v - 0.12) / 0.085);   // eye sockets
+      d += 0.045 * gauss((au - 0.33) / 0.22, (v - 0.26) / 0.05);  // brows
+      d += 0.06 * gauss((au - 0.47) / 0.14, (v + 0.06) / 0.12);   // cheekbones
+      d -= 0.025 * gauss((au - 0.42) / 0.14, (v + 0.32) / 0.12);  // soft cheeks under the bones
+      d += 0.05 * gauss(u / 0.19, (v + 0.425) / 0.035);           // upper lip
+      d += 0.06 * gauss(u / 0.16, (v + 0.52) / 0.045);            // lower lip
+      d -= 0.035 * gauss(u / 0.2, (v + 0.47) / 0.015);            // mouth line
+      d += 0.05 * gauss(u / 0.17, (v + 0.82) / 0.09);             // chin
+      Z += d * smooth(0.05, 0.55, z);
+      const jaw = smooth(-0.44, -0.58, v) * smooth(-0.1, 0.3, z) * (1 - smooth(0.42, 0.68, au));
+      return [X * FS, Y * FS + FY, Z * FS, jaw];
+    };
+    const norm3 = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+    const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    // surface point, its normal (finite differences) and jaw weight
+    const headPoint = (x, y, z) => {
+      const dir = norm3([x, y, z]); const P = headRaw(...dir);
+      const up = Math.abs(dir[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0]; const t1 = norm3(cross3(dir, up)), t2 = cross3(dir, t1);
+      const A = headRaw(...norm3([dir[0] + EPS * t1[0], dir[1] + EPS * t1[1], dir[2] + EPS * t1[2]])), B = headRaw(...norm3([dir[0] + EPS * t2[0], dir[1] + EPS * t2[1], dir[2] + EPS * t2[2]]));
+      let n = norm3(cross3([A[0] - P[0], A[1] - P[1], A[2] - P[2]], [B[0] - P[0], B[1] - P[1], B[2] - P[2]]));
+      if (n[0] * P[0] + n[1] * (P[1] - FY) + n[2] * P[2] < 0) n = [-n[0], -n[1], -n[2]];
+      return { p: [P[0], P[1], P[2]], n, jaw: P[3] };
+    };
+    const FACE_VS = `uniform float uTime; uniform float uOpen; uniform float uScan; uniform float uSize; uniform float uPts;
+      attribute float aJaw; attribute float aRand; attribute vec3 aNormal; varying float vLit; varying float vScan; varying float vBack;
+      void main(){ vec3 p = position; p.y -= aJaw * uOpen * 0.2; p.z -= aJaw * uOpen * 0.05;
+        p += aNormal * sin(uTime * 1.6 + aRand * 6.2831) * 0.005;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); vec3 n = normalize(normalMatrix * aNormal); vec3 V = normalize(-mv.xyz);
+        float facing = dot(n, V); vBack = smoothstep(0.05, -0.25, facing);
+        float key = max(dot(n, normalize(vec3(-0.45, 0.55, 0.7))), 0.0); float fill = max(dot(n, normalize(vec3(0.6, -0.1, 0.8))), 0.0);
+        vLit = 0.06 + pow(key, 1.4) * 0.85 + fill * 0.22 + pow(1.0 - abs(facing), 3.0) * 0.55;
+        vScan = uScan > -9.0 ? smoothstep(0.14, 0.0, abs(position.y - uScan)) : 0.0;
+        if (uPts > 0.5) gl_PointSize = uSize * (0.7 + aRand * 0.6) * (1.0 + vScan * 1.4) * (260.0 / -mv.z);
+        gl_Position = projectionMatrix * mv; }`;
+    const FACE_FS = (pts, gain) => `uniform vec3 uColor; uniform float uLevel; varying float vLit; varying float vScan; varying float vBack;
+      void main(){ ${pts ? "vec2 c = gl_PointCoord - 0.5; float r = length(c); if (r > 0.5) discard; float soft = smoothstep(0.5, 0.05, r);" : "float soft = 1.0;"}
+        float a = (vLit + vScan * 0.8) * (1.0 - vBack * 0.8) * soft * ${gain};
+        vec3 col = mix(vec3(0.86, 0.93, 1.0), uColor, clamp(vScan * 0.85 + uLevel * 0.15, 0.0, 1.0));
+        gl_FragColor = vec4(col, a); }`;
+    const ACC_FS = `uniform vec3 uColor; uniform float uLevel; varying float vLit; varying float vScan; varying float vBack;
+      void main(){ gl_FragColor = vec4(mix(uColor, vec3(1.0), 0.15), (0.55 + uLevel * 0.4) * (1.0 - vBack)); }`;
+    const geo = (pos, nrm, jaw, rnd) => { const g = new T3.BufferGeometry(); g.setAttribute("position", new T3.Float32BufferAttribute(pos, 3)); g.setAttribute("aNormal", new T3.Float32BufferAttribute(nrm, 3)); g.setAttribute("aJaw", new T3.Float32BufferAttribute(jaw, 1)); g.setAttribute("aRand", new T3.Float32BufferAttribute(rnd, 1)); return g; };
+    const buildFace = (phone) => {
+      const g = new T3.Group();
+      const uni = { uTime: { value: 0 }, uOpen: { value: 0 }, uScan: { value: -10 }, uSize: { value: phone ? 0.048 : 0.04 }, uPts: { value: 1 }, uColor: { value: new T3.Color(RED3) }, uLevel: { value: 0 } };
+      const mat = (fs, pts) => new T3.ShaderMaterial({ uniforms: pts ? uni : { ...uni, uPts: { value: 0 } }, vertexShader: FACE_VS, fragmentShader: fs, transparent: true, depthWrite: false, blending: T3.AdditiveBlending });
+      // 1. the skin: points on a Fibonacci sphere mapped onto the head (fewer on the back), plus neck and shoulders
+      const N = phone ? 3800 : 7000, P = [], Nn = [], J = [], R = []; const golden = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = golden * i; const x = Math.cos(th) * r, z = Math.sin(th) * r;
+        if (z < -0.1 && Math.random() < 0.6) continue; const j = 0.035; const h = headPoint(x + (Math.random() - 0.5) * j, y + (Math.random() - 0.5) * j, z + (Math.random() - 0.5) * j); P.push(...h.p); Nn.push(...h.n); J.push(h.jaw); R.push(Math.random()); }
+      const neckTop = -0.62 * FS + FY, shoulderY = -1.55 * FS + FY;
+      for (let i = 0; i < (phone ? 900 : 1700); i++) { // neck flaring into shoulders, front half brighter
+        const a = (Math.random() - 0.5) * Math.PI * 1.7, hgt = Math.random(); const flare = smooth(0.45, 1, hgt);
+        const rx = (0.3 + flare * 1.25) * FS, rz = (0.27 + flare * 0.32) * FS, yy = neckTop - hgt * (neckTop - shoulderY) - flare * flare * 0.25 * FS * Math.abs(Math.sin(a));
+        P.push(Math.sin(a) * rx, yy, Math.cos(a) * rz - 0.05 * FS); Nn.push(...norm3([Math.sin(a), flare * 0.6, Math.cos(a)])); J.push(0); R.push(Math.random() * (1 - hgt * 0.5)); }
+      g.add(new T3.Points(geo(P, Nn, J, R), mat(FACE_FS(true, "1.0"), true)));
+      // 2. contour slices on the front of the face, like a hologram scan
+      const lp = [], ln = [], lj = [], lr = []; const seg = (a, b) => { lp.push(...a.p, ...b.p); ln.push(...a.n, ...b.n); lj.push(a.jaw, b.jaw); lr.push(0.5, 0.5); };
+      for (let k = 1; k < 17; k++) { const y = 0.92 - (k / 17) * 1.84, r = Math.sqrt(1 - y * y); let prev = null;
+        for (let j = 0; j <= 56; j++) { const th = 0.1 * Math.PI + (j / 56) * 0.8 * Math.PI; const cur = headPoint(Math.cos(th) * r, y, Math.sin(th) * r); if (prev) seg(prev, cur); prev = cur; } }
+      g.add(new T3.LineSegments(geo(lp, ln, lj, lr), mat(FACE_FS(false, "0.2"), false)));
+      // 3. hair: strands from the scalp falling past the face to the shoulders, swaying
+      const hp = [], hs = [], hr = []; const strands = phone ? 90 : 170;
+      const radiusAt = (yw, phi) => { const yn = Math.max(-0.98, Math.min(0.98, (yw - FY) / (FS * 1.04))); const r = Math.sqrt(1 - yn * yn); const q = headRaw(Math.sin(phi) * r, yn, Math.cos(phi) * r); return Math.hypot(q[0], q[2]); };
+      const chinY = -0.62 * FS + FY;
+      for (let i = 0; i < strands; i++) {
+        const front = Math.random() < 0.28; const side = Math.random() < 0.5 ? -1 : 1;
+        const phi0 = front ? side * (0.08 + Math.random() * 0.9) : side * (0.95 + Math.random() * 1.6);
+        const y0 = front ? 0.84 + Math.random() * 0.13 : 0.3 + Math.random() * 0.62; const yStart = y0 * FS * 1.04 + FY;
+        const endY = (-1.05 - Math.random() * 0.6) * FS + FY, rnd = Math.random(), lift = 0.04 + Math.random() * 0.06; let rPrev = 0, prev = null;
+        for (let s2 = 0; s2 <= 24; s2++) { const k = s2 / 24;
+          const phi = Math.sign(phi0) * Math.max(Math.abs(phi0), Math.abs(phi0) + (1.3 - Math.abs(phi0)) * smooth(0, front ? 0.16 : 0.4, k));
+          const yy = yStart + (endY - yStart) * Math.pow(k, front ? 1.7 : 1.25); const below = yy < chinY;
+          const want = below ? 0.58 * FS + 0.42 * FS * smooth(chinY, endY, yy) * (0.6 + rnd * 0.6) : radiusAt(yy, phi) * (1.05 + rnd * 0.05) + lift; const r = Math.max(rPrev, want); rPrev = r;
+          const cur = [Math.sin(phi) * r, yy, Math.cos(phi) * r * (below ? 0.7 : 1)];
+          if (prev) { hp.push(...prev, ...cur); hs.push((s2 - 1) / 24, k); hr.push(rnd, rnd); } prev = cur; } }
+      const hg = new T3.BufferGeometry(); hg.setAttribute("position", new T3.Float32BufferAttribute(hp, 3)); hg.setAttribute("aS", new T3.Float32BufferAttribute(hs, 1)); hg.setAttribute("aRand", new T3.Float32BufferAttribute(hr, 1));
+      const hm = new T3.ShaderMaterial({ uniforms: { uTime: uni.uTime, uColor: uni.uColor }, transparent: true, depthWrite: false, blending: T3.AdditiveBlending,
+        vertexShader: `uniform float uTime; attribute float aS; attribute float aRand; varying float vS; varying float vZ;
+          void main(){ vec3 p = position; float wave = sin(aS * 9.0 + aRand * 6.2831) * 0.035 * aS; p.x += wave + sin(uTime * 0.7 + aRand * 6.2831 + p.y * 1.3) * 0.06 * aS * aS; p.z += cos(uTime * 0.5 + aRand * 4.0) * 0.03 * aS;
+            vS = aS; vec4 mv = modelViewMatrix * vec4(p, 1.0); vZ = position.z; gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `uniform vec3 uColor; varying float vS; varying float vZ; void main(){ float a = 0.15 * (1.0 - vS * 0.7) * smoothstep(-0.55, 0.05, vZ); gl_FragColor = vec4(mix(vec3(0.85, 0.9, 1.0), uColor, 0.18 + vS * 0.3), a); }` });
+      g.add(new T3.LineSegments(hg, hm));
+      // 4. lips: a cupid's-bow upper line and a lower line that follows the jaw
+      const lipP = [], lipN = [], lipJ = [], lipR = []; const lipSeg = (pts) => { for (let i = 1; i < pts.length; i++) { lipP.push(...pts[i - 1].p, ...pts[i].p); lipN.push(...pts[i - 1].n, ...pts[i].n); lipJ.push(pts[i - 1].jaw, pts[i].jaw); lipR.push(0.5, 0.5); } };
+      const curve = (fn) => { const out = []; for (let i = 0; i <= 40; i++) { const t = -1 + (i / 40) * 2; const [u, v] = fn(t); const z = Math.sqrt(Math.max(0, 1 - u * u - v * v)); out.push(headPoint(u, v, z)); } return out; };
+      lipSeg(curve((t) => [t * 0.19, -0.428 + 0.016 * (1 - Math.abs(t)) - 0.014 * Math.exp(-((t / 0.14) ** 2)) - 0.02 * t * t]));
+      lipSeg(curve((t) => [t * 0.19, -0.468 - 0.004 * (1 - t * t)]));
+      const lowerLip = curve((t) => [t * 0.16, -0.5 - 0.038 * (1 - t * t)]); lowerLip.forEach((q) => { q.jaw = 1; }); lipSeg(lowerLip);
+      g.add(new T3.LineSegments(geo(lipP, lipN, lipJ, lipR), mat(ACC_FS, false)));
+      const fp = [], fn = [], fj = [], fr = []; const fSeg = (pts) => { for (let i = 1; i < pts.length; i++) { fp.push(...pts[i - 1].p, ...pts[i].p); fn.push(...pts[i - 1].n, ...pts[i].n); fj.push(0, 0); fr.push(0.5, 0.5); } };
+      [-1, 1].forEach((sd) => {
+        fSeg(curve((t) => { const q = (t + 1) / 2; return [sd * (0.17 + q * 0.36), 0.245 + 0.05 * Math.sin(Math.PI * Math.pow(q, 0.8)) - q * 0.02]; })); // arched brow
+        fSeg(curve((t) => { const q = (t + 1) / 2; return [sd * (0.03 + 0.085 * Math.sin(q * Math.PI * 0.9)), -0.215 - 0.05 * q]; })); // nostril wing
+      });
+      fSeg(curve((t) => { const q = (t + 1) / 2; return [0.012, 0.06 - q * 0.25]; })); // nose bridge
+      g.add(new T3.LineSegments(geo(fp, fn, fj, fr), mat(`varying float vLit; varying float vScan; varying float vBack; void main(){ gl_FragColor = vec4(0.88, 0.93, 1.0, 0.5 * (1.0 - vBack)); }`, false)));
+      // 5. eyes: almond lids, an iris ring, a glowing pupil and a highlight
+      const eyes = []; const k = FS / 1.5;
+      [-1, 1].forEach((side) => {
+        const c = headPoint(0.34 * side, 0.12, Math.sqrt(1 - 0.34 * 0.34 - 0.12 * 0.12)); const e = new T3.Group();
+        e.position.set(c.p[0] + c.n[0] * 0.035, c.p[1] + c.n[1] * 0.035, c.p[2] + c.n[2] * 0.035); e.lookAt(e.position.x + c.n[0] + side * 0.05, e.position.y + c.n[1], e.position.z + c.n[2] * 2);
+        const lidPts = (up) => { const out = []; for (let i = 0; i <= 32; i++) { const t = -1 + (i / 32) * 2; out.push(new T3.Vector3(t * 0.15 * k, (up ? 0.07 : -0.045) * k * Math.pow(1 - t * t, 0.8) + side * t * 0.012 * k, 0)); } return out; };
+        const lidM = new T3.LineBasicMaterial({ color: 0xdfe8f2, transparent: true, opacity: 0.85, blending: T3.AdditiveBlending, depthWrite: false });
+        const upper = new T3.Line(new T3.BufferGeometry().setFromPoints(lidPts(true)), lidM), lower = new T3.Line(new T3.BufferGeometry().setFromPoints(lidPts(false)), lidM.clone()); lower.material.opacity = 0.45;
+        const ringPts = []; for (let j = 0; j <= 40; j++) { const a = (j / 40) * Math.PI * 2; ringPts.push(new T3.Vector3(Math.cos(a) * 0.052 * k, Math.sin(a) * 0.052 * k, 0.004)); }
+        const ringM = new T3.LineBasicMaterial({ color: RED3, transparent: true, opacity: 0.95, blending: T3.AdditiveBlending, depthWrite: false }); const ring = new T3.Line(new T3.BufferGeometry().setFromPoints(ringPts), ringM);
+        const pupil = new T3.Sprite(new T3.SpriteMaterial({ map: glowTexture(), color: RED3, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); pupil.scale.set(0.2 * k, 0.2 * k, 1);
+        const hi = new T3.Sprite(new T3.SpriteMaterial({ map: pupil.material.map, color: 0xffffff, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); hi.scale.set(0.06 * k, 0.06 * k, 1); hi.position.set(0.018 * k, 0.02 * k, 0.01);
+        const iris = new T3.Group(); iris.add(ring, pupil, hi); const lids = new T3.Group(); lids.add(upper, lower); e.add(lids, iris); g.add(e); eyes.push({ e, iris, pupil, lids }); accMats.push(ringM, pupil.material);
+      });
+      // 6. mouth glow, between the lips
+      const m = headPoint(0, -0.47, Math.sqrt(1 - 0.47 * 0.47));
+      const mouth = new T3.Sprite(new T3.SpriteMaterial({ map: glowTexture(), color: RED3, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); mouth.position.set(m.p[0], m.p[1], m.p[2] + 0.05); mouth.scale.set(0.38 * k, 0.03, 1); g.add(mouth); accMats.push(mouth.material);
+      g.userData = { uni, eyes, mouth, mouthY: m.p[1], blinkAt: performance.now() + 2500, blink: 0, open: 0, look: { x: 0, y: 0 } };
+      return g;
+    };
+    const faceFrame = (s, lv, t, fstepNow) => {
+      if (!face) return; const d = face.userData, U = d.uni, now = performance.now(); U.uColor.value.setHex(accFor(s));
+      const k = (x) => 1 - Math.pow(1 - x, fstepNow);
+      // mouth: syllable-like motion while speaking, closed otherwise
+      const target = s === "speaking" && !reduced ? (0.15 + 0.85 * Math.abs(Math.sin(t * 10.5) * Math.sin(t * 3.3 + 1.1))) * (0.55 + lv * 0.9) : 0;
+      d.open += (target - d.open) * k(0.35); U.uOpen.value = Math.min(1, d.open); U.uTime.value = t; U.uLevel.value = lv;
+      d.mouth.scale.set(0.34 + d.open * 0.08, 0.025 + d.open * 0.2, 1); d.mouth.position.y = d.mouthY - d.open * 0.09;
+      d.mouth.material.opacity = s === "speaking" ? 0.9 : 0.25;
+      // scanning band while thinking or using tools
+      U.uScan.value = (s === "thinking" || s === "tool") && !reduced ? FY + Math.sin(t * (s === "tool" ? 3.2 : 1.6)) * 1.5 : -10;
+      // head pose: follows the pointer, idles, tilts while listening, looks up while thinking
+      const px = par.x, py = par.y; let ry = px * 0.36 + Math.sin(t * 0.31) * 0.07, rx = py * 0.18 + Math.sin(t * 0.23) * 0.03, rz = Math.sin(t * 0.19) * 0.02;
+      if (s === "listening") { rz += 0.06; rx += Math.sin(t * 2.2) * 0.02; }
+      if (s === "thinking") { rx -= 0.1; ry += 0.12; }
+      if (reduced) { ry = 0; rx = 0; rz = 0; }
+      face.rotation.y += (ry - face.rotation.y) * k(0.08); face.rotation.x += (rx - face.rotation.x) * k(0.08); face.rotation.z += (rz - face.rotation.z) * k(0.08);
+      // eyes: blink every few seconds, look toward the pointer, narrow while thinking, widen while listening
+      if (now > d.blinkAt) { d.blink = 1; d.blinkAt = now + 2200 + Math.random() * 4200; }
+      d.blink = Math.max(0, d.blink - 0.09 * fstepNow); const lid = d.blink > 0 ? Math.abs(Math.cos(d.blink * Math.PI)) : 1;
+      const narrow = s === "thinking" ? 0.65 : s === "listening" ? 1.12 : 1;
+      d.look.x += (px * 0.03 - d.look.x) * k(0.15); d.look.y += (-py * 0.02 - d.look.y) * k(0.15);
+      d.eyes.forEach((e) => { e.e.scale.set(1, Math.max(0.05, lid * narrow), 1); e.iris.position.set(d.look.x, d.look.y, 0); e.pupil.scale.setScalar((0.17 + lv * 0.1 + (s === "listening" ? 0.04 : 0)) * FS / 1.5); });
+    };
     const build = () => {
       scene = new T3.Scene(); scene.fog = new T3.FogExp2(0x050607, 0.035);
       camera = new T3.PerspectiveCamera(40, 1, 0.1, 200);
@@ -2132,7 +2297,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
         { r: 1.35, tilt: [0.2, -1.0, 0], ticks: 36, segs: [[0, Math.PI * 2]], spin: [0, 0, -0.6], dashed: true },
       ];
       specs.forEach((sp, i) => {
-        const g = new T3.Group(); g.rotation.set(...sp.tilt); g.userData.spin = sp.spin;
+        const g = new T3.Group(); g.rotation.set(...sp.tilt); g.userData.spin = sp.spin; g.userData.ring = i;
         const [l, m] = line(circlePts(sp.r), W3, i === 0 ? 0.55 : 0.35, true); g.add(l); ringMats.push(m);
         if (sp.ticks) { const pts = []; for (let k = 0; k < sp.ticks; k++) { const a = (k / sp.ticks) * Math.PI * 2, big = k % (sp.ticks / 12) === 0; const r1 = sp.r * (big ? 0.95 : 0.975); pts.push(new T3.Vector3(Math.cos(a) * sp.r, Math.sin(a) * sp.r, 0), new T3.Vector3(Math.cos(a) * r1, Math.sin(a) * r1, 0)); }
           const tm = new T3.LineBasicMaterial({ color: W3, transparent: true, opacity: 0.45, depthWrite: false }); g.add(new T3.LineSegments(new T3.BufferGeometry().setFromPoints(pts), tm)); ringMats.push(tm); }
@@ -2155,6 +2320,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       glow = new T3.Sprite(new T3.SpriteMaterial({ map: glowTexture(), color: RED3, transparent: true, depthWrite: false, blending: T3.AdditiveBlending }));
       glow.scale.set(3.2, 3.2, 1); root.add(core, glow);
       const flare = new T3.Sprite(new T3.SpriteMaterial({ map: glow.material.map, color: 0xffffff, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); flare.scale.set(1.6, 1.6, 1); root.add(flare); core.userData.flare = flare;
+      face = buildFace(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || Math.min(innerWidth, innerHeight) < 700); root.add(face);
       // particle field
       const n = 900, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const r = 5 + Math.random() * 22, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1); pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.sin(ph) * Math.sin(th) * 0.6, r * Math.cos(ph)], i * 3); }
       const pg = new T3.BufferGeometry(); pg.setAttribute("position", new T3.BufferAttribute(pos, 3));
@@ -2291,6 +2457,9 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       core.material.uniforms.uTime.value = t; core.material.uniforms.uLevel.value = lv; core.material.uniforms.uColor.value.setHex(acc);
       particles.scale.setScalar(1 + lv * 0.25); particles.material.size = 0.04 + lv * 0.05;
       core.scale.setScalar(pulse); glow.scale.setScalar(3.2 * pulse); core.userData.flare.scale.setScalar(1.6 * (1 + lv));
+      { const faceOn = S.settings.avatar !== "orb"; face.visible = faceOn; core.visible = !faceOn; core.userData.flare.visible = !faceOn;
+        root.children.forEach((g) => { if (g.userData && g.userData.ring >= 1) g.visible = !faceOn; });
+        if (faceOn) { glow.scale.setScalar(6.5 + lv * 1.5); glow.material.opacity = 0.16 + lv * 0.18; glow.position.z = -2.2; faceFrame(s, lv, t, fstep); } else { glow.material.opacity = 1; glow.position.z = 0; } }
       particles.rotation.y += 0.0006 * (speed + 0.5) * fstep; grid.position.z = (t * 0.6) % (80 / 60);
       updateReadout(); readout.visible = $("board").hidden && w > 700;
       // words fly to the core and dissolve; sentences drift up and fade
