@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060708">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://generativelanguage.googleapis.com https://api.anthropic.com http://localhost:* http://127.0.0.1:* https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://generativelanguage.googleapis.com https://api.anthropic.com https://api.duckduckgo.com https://it.wikipedia.org https://en.wikipedia.org https://geocoding-api.open-meteo.com https://api.open-meteo.com https://*.ui.nabu.casa http://localhost:* http://127.0.0.1:* https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,6 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>html,body{margin:0;background:#060708}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}</style>
 <script src="aurora-shim.js"></script>
+<script src="aurora-jarvis.js"></script>
 </head>
 <body>
 <title>Aurora</title>
@@ -1082,6 +1083,8 @@ ${kind === "brain" ? `2. Poi chiamalo: curl -s --max-time 120 -G "https://api.ca
   };
   app.extLoaded = false;
   const loadExtensions = () => {
+    // Built-in extensions shipped with the app (aurora-jarvis.js: J.A.R.V.I.S.'s tools); absent inside Claude.
+    (window.AURORA_BUILTINS || []).forEach((b) => { const id = "builtin:" + b.id; unloadExt(id); try { b.install(extApi({ id })); } catch (e) { unloadExt(id); console.warn("built-in extension " + b.id + " failed", e); } });
     if (extSafe) return; (S.ext || []).forEach((x) => { if (x.on !== false) runExt(x); }); app.extLoaded = true;
   };
   const extPersona = () => EXT.persona.length ? "\nAdded by your own extensions (follow them):\n" + EXT.persona.map((p) => "- " + p.text).join("\n") : "";
