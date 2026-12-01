@@ -102,6 +102,8 @@ dialog .row { display:flex; gap:8px; justify-content:flex-end; } dialog button {
     <label>Il tuo nome <input id="setName" placeholder="Antonio"></label>
     <label>Città per il meteo <input id="setCity" placeholder="Milano"></label>
     <label>Lingua <select id="setLang"><option value="it-IT">Italiano</option><option value="en-US">English</option></select></label>
+    <label>Home Assistant (facoltativo) <input id="setHaUrl" placeholder="https://casa.ui.nabu.casa" inputmode="url" autocomplete="off"></label>
+    <label>Token di Home Assistant <input id="setHaToken" type="password" placeholder="resta solo su questo dispositivo" autocomplete="off"></label>
     <label>Modello (più grande = più intelligente, più lento) <select id="setModel">
       <option value="Qwen3-0.6B-q4f16_1-MLC">Qwen3 0.6B · leggerissimo (1 GB)</option>
       <option value="Qwen3-1.7B-q4f16_1-MLC">Qwen3 1.7B · consigliato (2 GB)</option>
