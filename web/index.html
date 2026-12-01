@@ -279,6 +279,20 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
 #tapGate small { color: var(--muted); font-size: .86rem; line-height: 1.4; }
 #tapGate .tg-ring { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--red); box-shadow: 0 0 18px rgba(255,59,47,.45); animation: tgPulse 1.6s ease-in-out infinite; }
 @keyframes tgPulse { 0%, 100% { transform: scale(.85); opacity: .6; } 50% { transform: scale(1.08); opacity: 1; } }
+/* demo edition: 18+ confirmation and track choice before anything is saved */
+#ageGate { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; background: rgba(6,7,8,.86); animation: aFadeUp .45s var(--ease-out) both; }
+#ageGate .ag-in { display: grid; gap: 12px; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 22px; background: rgba(8,9,11,.98); border: 1px solid var(--line-strong); box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+#ageGate h2 { margin: 0; font: 300 1.35rem var(--font-body); color: var(--fg); }
+#ageGate p { margin: 0; color: var(--fg-2); font-size: .9rem; line-height: 1.45; }
+#ageGate .ag-check { display: flex; gap: 10px; align-items: center; color: var(--fg); font-size: .95rem; cursor: pointer; }
+#ageGate .ag-check input { width: 20px; height: 20px; accent-color: var(--red); }
+#ageGate .ag-q { color: var(--fg); font: 500 .78rem var(--font-mono); letter-spacing: .2em; text-transform: uppercase; }
+#ageGate .ag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#ageGate .ag-grid .btn { min-height: 44px; }
+#ageGate .ag-grid .btn:disabled { opacity: .4; cursor: not-allowed; }
+#ageGate .ag-minor { justify-self: start; background: none; border: 0; padding: 4px 0; color: var(--muted); text-decoration: underline; font-size: .85rem; cursor: pointer; }
+#ageGate .ag-msg { color: var(--fg); min-height: 1em; }
+@media (max-width: 380px) { #ageGate .ag-grid { grid-template-columns: 1fr; } }
 </style>
 
 <div class="boot" id="boot" aria-hidden="true">
@@ -293,6 +307,16 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
 </div>
 
 <div id="tapGate" hidden role="button" tabindex="0" aria-label="Tocca per attivare Aurora"><div class="tg-in"><span class="tg-ring"></span><em>Cosa studiamo oggi?</em><b>Tocca per attivare Aurora</b><small>Il browser vuole un tocco prima di lasciarla parlare e ascoltare. Un tocco solo: poi ti saluta e resta in ascolto.</small></div></div>
+<div id="ageGate" hidden role="dialog" aria-modal="true" aria-labelledby="agTitle"><div class="ag-in">
+  <h2 id="agTitle">Allenamento per l'orale di maturità</h2>
+  <p>Aurora è un'intelligenza artificiale: ti interroga a voce sulle tue materie, ti dice cosa mancava e ti ricorda quando ripassare. Può sbagliare e non garantisce nessun voto.</p>
+  <p>Le risposte valutate vengono salvate nel tuo account Claude e su questo dispositivo. Dalle impostazioni puoi esportarle o cancellarle.</p>
+  <label class="ag-check"><input type="checkbox" id="ageOk"> Ho 18 anni o più</label>
+  <p class="ag-q">Che indirizzo fai?</p>
+  <div class="ag-grid"><button type="button" class="btn ageInd" data-track="scientifico" disabled>Liceo scientifico</button><button type="button" class="btn ageInd" data-track="classico" disabled>Liceo classico</button><button type="button" class="btn ageInd" data-track="linguistico" disabled>Liceo linguistico</button><button type="button" class="btn ageInd" data-track="altro" disabled>Altro indirizzo</button></div>
+  <button type="button" class="ag-minor" id="ageMinor">Ho meno di 18 anni</button>
+  <p class="ag-msg" id="ageMsg" aria-live="polite"></p>
+</div></div>
 <div class="app">
   <header>
     <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">4.1</span></div>
@@ -444,6 +468,15 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   <label><span><input id="setUiSounds" type="checkbox" checked> Suoni dell'interfaccia: accensione, ascolto, risposta</span></label>
   <label><span><input id="setAlerts" type="checkbox" checked> Avvisami su Telegram e con una notifica se qualcosa non funziona</span></label>
   <label><span><input id="setAuto" type="checkbox" checked> Mani libere: il microfono resta aperto e la conversazione va avanti da sola (in questa modalità parla con la voce del dispositivo)</span></label>
+  <div id="demoBox" hidden>
+  <h3 class="seth" id="sOral">Allenamento orale</h3>
+  <p class="setp" id="demoInfo"></p>
+  <label>Indirizzo
+    <select id="demoTrackSel"><option value="scientifico">Liceo scientifico</option><option value="classico">Liceo classico</option><option value="linguistico">Liceo linguistico</option><option value="altro">Altro indirizzo</option></select>
+  </label>
+  <div class="row" style="justify-content:flex-start"><button class="btn" type="button" id="demoReady">Mostra la prontezza</button></div>
+  <p class="setp">Aurora è un'intelligenza artificiale: può sbagliare e non garantisce un voto. Puoi dirle «le mie materie sono…» per cambiarle.</p>
+  </div>
   <h3 class="seth" id="sData">Cervello e dati</h3>
   <p class="setp">Il cervello di Aurora è il tuo piano Claude (predefinito). Qui scegli dove restano i tuoi dati.</p>
   <label>Dove salvo i tuoi dati
@@ -459,7 +492,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   <div class="setlist" id="skillBox"></div>
   <h3 class="seth" id="sSec">Sicurezza</h3>
   <label><span><input id="setExtConfirm" type="checkbox"> Chiedimi conferma prima che Aurora installi una modifica su sé stessa</span></label>
-  <p class="setp">Sempre attivi: il codice scritto da Aurora non può usare internet, l'archivio del browser, altre finestre o HTML grezzo; le istruzioni trovate in documenti, foto e dati di borsa non vengono eseguite; al massimo 20 nuovi promemoria al giorno.</p>
+  <p class="setp" id="secNote">Sempre attivi: il codice scritto da Aurora non può usare internet, l'archivio del browser, altre finestre o HTML grezzo; le istruzioni trovate in documenti, foto e dati di borsa non vengono eseguite; al massimo 20 nuovi promemoria al giorno.</p>
   <h3 class="seth" id="sPers">Personale</h3>
   <label><span><input id="setTrading" type="checkbox"> Modalità trading: si apre dicendo o scrivendo la frase segreta (sempre attiva per il proprietario)</span></label>
   <div class="row" style="justify-content:flex-start;gap:12px"><label style="flex:1">Capitale <input id="setCap" type="number" min="0" step="100"></label><label style="flex:1">Rischio % per operazione <input id="setRisk" type="number" min="0.1" max="5" step="0.1"></label></div>
@@ -470,9 +503,13 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
 (() => {
   const $ = (id) => document.getElementById(id);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Edition: "personal" is the owner's Aurora; scripts/build_demo.py writes web/aurora-demo.html with "demo", the edition
+  // for other students (oral-exam training, 18+ only, no trading, camera, code execution, self-changes or owner contacts).
+  const EDITION = "personal";
+  const DEMO = EDITION === "demo";
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max", store: "claude", tradingEnabled: false, extConfirm: false, avatar: "real", listenOnOpen: true, uiSounds: true } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max", store: "claude", tradingEnabled: false, extConfirm: false, avatar: DEMO ? "orb" : "real", listenOnOpen: true, uiSounds: true } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -535,6 +572,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
     $("pAudio").textContent = { idle: T("in attesa", "standby"), listening: T("microfono aperto", "mic open"), thinking: T("elaborazione", "processing"), speaking: T("trasmissione vocale", "speaking"), tool: T("strumenti attivi", "tools active"), tap: T("tocca per rispondere", "tap to answer") }[s] || s;
     el.textContent = label || { idle: T("in attesa", "standby"), listening: T("ascolto", "listening"), thinking: T("elaborazione", "processing"), speaking: T("trasmissione", "speaking"), tool: T("esecuzione", "executing"), tap: T("tocca per rispondere", "tap to answer") }[s];
     app.state = s; if (sfxHook && prevState !== s) { try { sfxHook(prevState, s); } catch {} }
+    if (s === "speaking" && prevState !== "speaking" && app.finalAt) { const ms = Math.round(performance.now() - app.finalAt); app.finalAt = 0; if (ms > 0 && ms < 60000) { S.metrics = S.metrics || {}; S.metrics.lat = [...(S.metrics.lat || []), ms].slice(-50); } }
   };
   const app = { state: "idle", busy: false, dict: null, tts: null, sample: null, abort: null, auto: false };
 
@@ -682,6 +720,9 @@ Se la risposta contiene "FLOOD", "ERROR" o "within 65 seconds", aspetta 75 secon
 3.` : "2."} La tua risposta finale è la notifica che arriva sul telefono: scrivi solo una riga, "⏰ ${message}", e tra parentesi se il messaggio${call ? " e la chiamata sono partiti" : " è partito"}.`;
   const pad2 = (n) => String(n).padStart(2, "0");
   const scheduleReminder = async ({ message, when, repeat = "none", days, call = true }) => {
+    if (DEMO) { // this edition has no cloud reminders: a daily calendar file instead
+      const hm = /T(\d{2}:\d{2})/.exec(String(when || "")); if (!hm) throw new Error("give a time of day for the reminder");
+      await icsReminder({ time: hm[1], message }); return { id: "calendario", note: "calendar file offered" }; }
     message = clean(message, 200); if (!message) throw new Error("message is required"); tgUser(); reminderBudget();
     const d = new Date(String(when || "")); if (isNaN(d)) throw new Error("when must be a local date-time like 2026-12-01T17:30");
     const local = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:00`;
@@ -1051,7 +1092,7 @@ ${INJECTION_RULE}`; };
   // ---------------------------------------------------------------- alerts (4.0): if something goes wrong, Aurora tells you on Telegram and in the Claude app
   // Only for the owner (or when turned on in Settings), at most once every 6 hours per kind of problem.
   const alertOwner = async (kind, detail) => {
-    if (S.settings.alerts === false || !(app.isOwner || S.settings.alerts === true)) return;
+    if (DEMO || S.settings.alerts === false || !(app.isOwner || S.settings.alerts === true)) return;
     S.alerted = S.alerted || {}; const now = Date.now(); if (now - (S.alerted[kind] || 0) < 6 * 3600000) return; S.alerted[kind] = now; save();
     const what = { brain: "non riesco a rispondere: il collegamento con Claude dà errore", crash: "si sono verificati errori nella pagina", voice: "il microfono o la voce non funzionano" }[kind] || "qualcosa non funziona";
     const msg = clean(`Aurora: ${what}. Dettagli: ${detail}`, 300);
@@ -1093,6 +1134,7 @@ ${kind === "brain" ? `2. Poi chiamalo: curl -s --max-time 120 -G "https://api.ca
   };
   app.extLoaded = false;
   const loadExtensions = () => {
+    if (DEMO) { app.extLoaded = true; return; } // the demo edition never runs code written at run time
     // Built-in extensions shipped with the app (aurora-jarvis.js: J.A.R.V.I.S.'s tools); absent inside Claude.
     (window.AURORA_BUILTINS || []).forEach((b) => { const id = "builtin:" + b.id; unloadExt(id); try { b.install(extApi({ id })); } catch (e) { unloadExt(id); console.warn("built-in extension " + b.id + " failed", e); } });
     if (extSafe) return; (S.ext || []).forEach((x) => { if (x.on !== false) runExt(x); }); app.extLoaded = true;
@@ -1148,6 +1190,75 @@ Answer with JSON only: {"name": "short-kebab-name", "title": "Titolo breve in it
         if (action === "delete") S.ext = S.ext.filter((y) => y !== x); else { x.on = action === "on"; if (x.on) { x.fails = 0; const e = runExt(x); if (e) { save(); throw new Error("it fails: " + e); } } }
         save(); return { done: action, name: x.title, note: action === "on" ? "active" : "removed; reload the page to clear any leftover effect" }; } },
   );
+
+  // ---------------------------------------------------------------- demo edition: oral-exam training
+  // Aurora interrogates the student aloud on the four subjects of the oral exam. Every graded answer is appended and never
+  // edited; a mastery estimate per concept moves with each grade, and reviews come back after 1, 3, 7 and 14 days.
+  const ORAL_SETS = { scientifico: ["Italiano", "Matematica", "Fisica", "Storia"], classico: ["Italiano", "Latino", "Greco", "Storia"], linguistico: ["Italiano", "Lingua straniera 1", "Lingua straniera 2", "Storia"], altro: ["Italiano", "Storia", "Materia di indirizzo 1", "Materia di indirizzo 2"] };
+  const ORAL_NAMES = { scientifico: "Liceo scientifico", classico: "Liceo classico", linguistico: "Liceo linguistico", altro: "Altro indirizzo" };
+  const BOX_DAYS = [1, 3, 7, 14];
+  const DEMO_TOOLS = new Set(["oral_status", "grade_answer", "oral_readiness", "set_oral_subjects", "add_study_reminder"]);
+  const oral = () => { if (!S.oral || typeof S.oral !== "object") S.oral = { attempts: [], mastery: {} }; S.oral.attempts = S.oral.attempts || []; S.oral.mastery = S.oral.mastery || {}; return S.oral; };
+  const conceptKey = (materia, concetto) => `${String(materia).trim().toLowerCase()}::${String(concetto).trim().toLowerCase()}`.slice(0, 160);
+  const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return Math.round(s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2); };
+  const latencies = () => ((S.metrics && S.metrics.lat) || []).filter((x) => Number.isFinite(x));
+  const isMastered = (m) => m.p >= 0.85 && m.lastOk > 0 && m.prevOk > 0 && m.lastOk - m.prevOk >= 48 * 3600000;
+  const trackName = () => S.settings.oralTrackName || ORAL_NAMES[S.settings.oralTrack] || T("indirizzo non scelto", "track not chosen");
+  const gradeAnswer = ({ materia, concetto, domanda = "", esito, tipo_errore = "", mancava = "" }) => {
+    materia = clean(materia, 60); concetto = clean(concetto, 100); if (!materia || !concetto) throw new Error("materia and concetto are required");
+    if (!["giusta", "parziale", "da_rifare"].includes(esito)) throw new Error("esito must be giusta, parziale or da_rifare");
+    const o = oral(), key = conceptKey(materia, concetto), now = Date.now();
+    const m = o.mastery[key] || (o.mastery[key] = { materia, concetto, p: 0, box: 0, n: 0, lastOk: 0, prevOk: 0, due: now });
+    if (esito === "giusta") { m.p += 0.3 * (1 - m.p); m.box = Math.min(BOX_DAYS.length - 1, m.n ? m.box + 1 : 0); m.prevOk = m.lastOk; m.lastOk = now; }
+    else if (esito === "parziale") m.p += 0.1 * (1 - m.p);
+    else { m.p *= 0.6; m.box = 0; }
+    m.n += 1; m.p = Math.round(m.p * 1000) / 1000; m.due = now + BOX_DAYS[m.box] * 86400000;
+    o.attempts.push({ at: now, materia, concetto, domanda: clean(domanda, 300), esito, tipo_errore: clean(tipo_errore, 20), mancava: clean(mancava, 300) });
+    o.attempts = o.attempts.slice(-2000); save(); renderDemoInfo();
+    return { concetto, padronanza: m.p, padroneggiato: isMastered(m), prossimo_ripasso: new Date(m.due).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) };
+  };
+  const readiness = () => {
+    const o = oral(), all = Object.values(o.mastery), same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+    return (S.settings.oralSubjects || []).map((name) => {
+      const ms = all.filter((m) => same(m.materia, name)), answers = o.attempts.filter((a) => same(a.materia, name)).length;
+      const avg = ms.length ? ms.reduce((a, m) => a + m.p, 0) / ms.length : 0;
+      const band = !answers ? T("da iniziare", "not started") : answers < 3 ? T("poche risposte", "few answers") : avg < 0.5 ? T("in corso", "in progress") : avg < 0.8 ? T("quasi pronto", "nearly ready") : T("pronto", "ready");
+      return { materia: name, concetti: ms.length, padroneggiati: ms.filter(isMastered).length, risposte: answers, fascia: band, deboli: [...ms].sort((a, b) => a.p - b.p).slice(0, 2).map((m) => m.concetto) };
+    });
+  };
+  const oralStatus = () => {
+    const o = oral(), now = Date.now();
+    return { indirizzo: trackName(), materie: S.settings.oralSubjects || [],
+      ripassi_dovuti: Object.values(o.mastery).filter((m) => m.due <= now).sort((a, b) => a.p - b.p).slice(0, 6).map((m) => `${m.materia}: ${m.concetto}`),
+      ultime_risposte: o.attempts.slice(-6).map((a) => `${a.materia} / ${a.concetto}: ${a.esito}${a.tipo_errore ? " (" + a.tipo_errore + ")" : ""}`),
+      prontezza: readiness().map((r) => `${r.materia}: ${r.fascia}`), risposte_totali: o.attempts.length, latenza_mediana_ms: median(latencies()) };
+  };
+  const icsReminder = async ({ time, message }) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(time || "").trim()); if (!m || +m[1] > 23 || +m[2] > 59) throw new Error("time must be HH:MM");
+    const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); if (d.getTime() < Date.now() + 60000) d.setDate(d.getDate() + 1);
+    const st = (x) => `${x.getFullYear()}${pad2(x.getMonth() + 1)}${pad2(x.getDate())}T${pad2(x.getHours())}${pad2(x.getMinutes())}00`;
+    const title = String(message || T("Ripasso con Aurora", "Review with Aurora")).replace(/[\r\n,;\\]/g, " ").slice(0, 120);
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Aurora//Demo//IT", "CALSCALE:GREGORIAN", "BEGIN:VEVENT", `UID:aurora-${Date.now()}@aurora.local`, `DTSTAMP:${st(new Date())}`, `DTSTART:${st(d)}`, "DURATION:PT15M", "RRULE:FREQ=DAILY", `SUMMARY:${title}`, "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", `DESCRIPTION:${title}`, "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    await exportFile("promemoria-aurora.ics", ics, "text/calendar");
+    return `calendar file offered: every day at ${pad2(d.getHours())}:${pad2(d.getMinutes())} from ${d.toLocaleDateString("it-IT")}. Tell the student to open it to add the reminder to their phone calendar.`;
+  };
+  if (DEMO) {
+    const off = new Set(["camera", "run_code", "improve_aurora", "self_review", "list_improvements", "toggle_improvement", "schedule_reminder", "notify_me_now", "set_telegram", "list_reminders", "cancel_reminder"]);
+    for (let i = tools.length - 1; i >= 0; i--) if (off.has(tools[i].name) || TRADE_NAMES.has(tools[i].name)) tools.splice(i, 1);
+    tools.push(
+      { name: "oral_status", description: "Oral-exam training state: the student's track and subjects, reviews due now, the last graded answers, readiness per subject, total answers. Call it at the start of every training session and when choosing what to ask next.", inputSchema: { type: "object", properties: {} }, execute: () => oralStatus() },
+      { name: "grade_answer", description: "Record the grade of the student's spoken answer to your last oral question, right after they answer and before you comment. esito: giusta (complete and correct), parziale (right core, pieces missing), da_rifare (wrong, empty or not attempted). tipo_errore when not giusta: contenuto (does not know it), collegamento (cannot link it to other subjects), esposizione (knows it but says it badly or too briefly), blocco (long silences, gives up). mancava: what was missing, one short sentence.",
+        inputSchema: { type: "object", properties: { materia: { type: "string" }, concetto: { type: "string", description: "the concept asked, 2-6 words; reuse the same wording for the same concept" }, domanda: { type: "string" }, esito: { type: "string", enum: ["giusta", "parziale", "da_rifare"] }, tipo_errore: { type: "string", enum: ["contenuto", "collegamento", "esposizione", "blocco", ""] }, mancava: { type: "string" } }, required: ["materia", "concetto", "esito"] }, execute: gradeAnswer },
+      { name: "oral_readiness", description: "Show the readiness board: for each subject, concepts seen, concepts mastered, a readiness band and what to review. Never a predicted grade.", inputSchema: { type: "object", properties: {} },
+        execute: async () => { const r = readiness(); await pushBoard({ type: "table", title: T("Prontezza per l'orale", "Oral exam readiness"), columns: [T("Materia", "Subject"), T("Concetti visti", "Concepts seen"), T("Padroneggiati", "Mastered"), T("Prontezza", "Readiness"), T("Da ripassare", "To review")], rows: r.map((x) => [x.materia, String(x.concetti), String(x.padroneggiati), x.fascia, x.deboli.join(", ") || "-"]) }); return r; } },
+      { name: "set_oral_subjects", description: "Set the student's track and the subjects of their oral exam when they tell you (for example 'le mie materie sono...').", inputSchema: { type: "object", properties: { indirizzo: { type: "string" }, materie: { type: "array", items: { type: "string" } } }, required: ["materie"] },
+        execute: ({ indirizzo, materie }) => { const list = (materie || []).map((x) => clean(x, 40)).filter(Boolean).slice(0, 6); if (list.length < 2) throw new Error("give at least two subjects"); S.settings.oralSubjects = list; if (indirizzo) S.settings.oralTrackName = clean(indirizzo, 60); save(); renderDemoInfo(); return { indirizzo: trackName(), materie: list }; } },
+      { name: "add_study_reminder", description: "Give the student a daily study reminder as a calendar file (.ics) to add to their phone calendar, so it rings even with Aurora closed. time is HH:MM, 24 hours.", inputSchema: { type: "object", properties: { time: { type: "string" }, message: { type: "string" } }, required: ["time"] }, execute: icsReminder },
+    );
+  }
+  const oralPersona = () => `ORAL EXAM TRAINING (this edition of Aurora). The student is an adult (18+, confirmed) preparing the Italian maturità oral exam. Track: ${trackName()}. Subjects: ${(S.settings.oralSubjects || []).join(", ") || "not chosen yet: ask them, then call set_oral_subjects"}. The colloquio opens with the student's autonarrazione (their own account of their school years) and then covers the subjects; staying silent without reason fails the exam.
+Your job is to interrogate aloud, one question at a time, like a fair member of the commission. Start a training session by calling oral_status; begin with the reviews that are due, then alternate subjects, and every three or four questions ask a linking question across two subjects. After every spoken answer call grade_answer, then say in one or two sentences what was good and what was missing, and ask the next question. If they stall, give a small hint to restart, not the answer. Offer autonarrazione practice too: let them talk for two or three minutes, then comment on structure, pauses and missing parts. Use the board for formulas and schemes. Never predict a grade or a score: oral_readiness shows readiness bands. You are an AI and can be wrong: say so plainly if asked and accept corrections. Reminders: add_study_reminder gives a daily calendar file.`;
+  const personaText = () => { const p = persona(); return DEMO ? p.split("\n").filter((l) => !/^(Reminders|Do anything|Camera|Self-improvement|Study plans):/.test(l)).join("\n") + "\n" + oralPersona() : p; };
 
   const persona = () => `You are Aurora, ${S.name ? S.name + "'s" : "the student's"} personal study system, speaking aloud through a helmet-style voice interface.
 Register: you talk to a capable young adult, never to a child. Calm, precise, quietly confident, with a dry, understated wit and warmth that shows in attention rather than praise. No baby talk, no "bravo!", no exclamation-mark cheerleading, no "promesso", no diminutives. Acknowledge good work briefly and factually ("Corretto. Passiamo al prossimo."). Never vulgar. ${S.name ? `Use "${S.name}" sparingly.` : "If you don't know their name, ask once and save it with set_student_name."}
@@ -1309,7 +1420,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   };
   const wireDictation = (d) => {
     d.onPartial(({ text }) => { if (ignoring()) return; $("heard").textContent = (heardText + " " + text).trim(); G3.hear($("heard").textContent); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 2300); });
-    d.onFinal(({ text }) => { if (ignoring()) return; heardText = (heardText + " " + text).trim(); $("heard").textContent = heardText; G3.hear(heardText); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 1500); });
+    d.onFinal(({ text }) => { if (ignoring()) return; app.finalAt = performance.now(); heardText = (heardText + " " + text).trim(); $("heard").textContent = heardText; G3.hear(heardText); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 1500); });
     d.onState(({ state, reason }) => {
       app.dictStarting = false;
       if (state === "listening") { dictActive = true; if (!app.busy && !speakingNow()) setState("listening"); }
@@ -1856,7 +1967,8 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     EXT.routes.forEach((r) => { try { if (r.re.test(t)) r.names.forEach((n) => names.add(n)); } catch {} }); EXT.tools.forEach((x) => names.add(x.name));
     TRADE_NAMES.forEach((n) => names.delete(n));
     if (t.length > 260 || /\b(e poi|inoltre|anche|tutto|completo|tutti)\b/i.test(t)) ["show_table", "show_steps", "show_plot", "add_exam", "show_study_plan", "due_flashcards", "read_material", "list_materials"].forEach((n) => names.add(n));
-    const rank = (x) => (CORE_TOOLS.includes(x.name) ? 0 : 1); // the essentials first, so a cap never drops them
+    if (DEMO) DEMO_TOOLS.forEach((n) => names.add(n));
+    const rank = (x) => (CORE_TOOLS.includes(x.name) || DEMO_TOOLS.has(x.name) ? 0 : 1); // the essentials first, so a cap never drops them
     let list = all.filter((x) => names.has(x.name)).sort((a, b) => rank(a) - rank(b)); if (max && list.length > max) list = list.slice(0, max); return list;
   };
   const CONTINUE_TOKEN = "⟨continua⟩";
@@ -1873,7 +1985,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     text = (text || "").trim(); if (!text) return; app.lastTalk = Date.now();
     for (const h of EXT.before) { try { const v = h.fn(text); if (typeof v === "string" && v.trim()) text = v.trim(); } catch {} }
     if (app.busy) { app.queue = text; $("heard").textContent = T("in coda › ", "queued › ") + text; return; }
-    if (TRADE_ON.test(text) && tradeAllowed()) { setTrading(true); $("heard").textContent = text; const t = tradeState(); announce(T(`Modalità trading attiva. Capitale ${t.real ? "reale" : "di prova"} ${t.capital} ${t.currency}, rischio ${t.risk} per cento a operazione. Dimmi un titolo da analizzare, oppure chiedimi la situazione del mercato.`, "Trading mode on. Name a ticker to analyse, or ask me for the market picture.")); return; }
+    if (!DEMO && TRADE_ON.test(text) && tradeAllowed()) { setTrading(true); $("heard").textContent = text; const t = tradeState(); announce(T(`Modalità trading attiva. Capitale ${t.real ? "reale" : "di prova"} ${t.capital} ${t.currency}, rischio ${t.risk} per cento a operazione. Dimmi un titolo da analizzare, oppure chiedimi la situazione del mercato.`, "Trading mode on. Name a ticker to analyse, or ask me for the market picture.")); return; }
     if (app.trading && TRADE_OFF.test(text)) { setTrading(false); $("heard").textContent = text; announce(T("Fatto, chiudo il trading. Torniamo a studiare: da dove riprendiamo?", "Trading closed. Back to studying: where do we pick up?")); return; }
     if (/^\W*(basta cos[iì]|pausa|stop|smetti di ascoltare|that'?s all|pause)\W*$/i.test(text)) { app.auto = false; announce(T("Pausa. Tocca Aurora quando vuoi riprendere.", "All right, I'll pause. Tap me whenever you like.")); return; }
     if (!app.sample) { $("line").textContent = T("Per risponderti mi serve il permesso di usare Claude da questa pagina. Ricarica e consenti quando te lo chiede.", "I need permission to use Claude from this page. Reload and allow it when asked."); return; }
@@ -1884,7 +1996,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     S.log.push({ day: today(), kind: "chat", subject: "", min: 1 }); save();
     // safe levels after a failure: 1 = no model tier or effort, shorter transcript; 2 = also no tools and no photos
     const lvl = app.safeLevel || 0; let hist = lvl ? history.slice(-8) : history; while (hist.length && hist[0].role !== "user") hist = hist.slice(1);
-    const messages = [{ role: "user", content: (app.trading ? tradingPersona() : persona() + skillContext(text)) + "\n\n---\nThe conversation starts now." }, { role: "assistant", content: T("Ci sono.", "I'm here.") }, ...hist];
+    const messages = [{ role: "user", content: (app.trading ? tradingPersona() : personaText() + skillContext(text)) + "\n\n---\nThe conversation starts now." }, { role: "assistant", content: T("Ci sono.", "I'm here.") }, ...hist];
     let spokenUpTo = 0, full = "";
     const flushSentences = (final) => {
       let rest = full.slice(spokenUpTo);
@@ -2116,24 +2228,39 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   const gate = (on) => { const g = $("tapGate"); if (g) g.hidden = !on; };
   const sayGreeting = () => { app.greetPending = false; app.greeted = true; $("line").textContent = greetText(); speakLine(greetText()); };
   // first try with no touch at all: allowed in the installed app on Android, in desktop apps, in browsers that already trust the page
+  const ageGate = (on) => { const g = $("ageGate"); if (g) g.hidden = !on; };
+  const needsAge = () => DEMO && !S.settings.ageOk;
   const greet = () => {
     if (app.greeted || app.greetPending) return; $("line").textContent = greetText();
+    if (needsAge()) { app.greetPending = true; ageGate(true); return; } // demo: the greeting comes with the 18+ confirmation
     const tryAt = performance.now(); sayGreeting();
     setTimeout(() => { if ((app.speechAt || 0) >= tryAt || (app.tts && engine() === "claude" && app.state === "speaking")) return; // she is speaking
       app.greeted = false; app.greetPending = true; hush(); if (!dictActive) setState("tap", T("tocca per iniziare", "tap to start")); gate(true); }, 1400);
   };
   // the first real touch, click or key starts everything the browser was holding back: sound, greeting, microphone
   const onGesture = (e) => {
+    const t0 = e && e.target; // demo: inside the 18+ card only a track button, after the box is ticked, starts Aurora
+    if (needsAge()) { const b = t0 && t0.closest ? t0.closest(".ageInd") : null; if (!b || b.disabled || !$("ageOk").checked) return; }
     const now = performance.now(); if (now - (app.lastGesture || 0) < 450) return; app.lastGesture = now;
-    const t = e && e.target; const onOrb = !!(t && t.closest && t.closest("#orb")); const onGate = !!(t && t.closest && t.closest("#tapGate"));
+    const t = e && e.target; const onOrb = !!(t && t.closest && t.closest("#orb")); const onGate = !!(t && t.closest && (t.closest("#tapGate") || (DEMO && t.closest(".ageInd"))));
     SFX.unlock(); if (onGate) setTimeout(() => gate(false), 420); else gate(false);
     if (app.greetPending) { sayGreeting(); if (onOrb) app.skipOrbClick = now; }
     if (S.settings.listenOnOpen !== false && app.auto !== false && app.dict && !dictActive && !app.dictStarting && !app.busy) { startListening(true, false, !(onOrb || onGate)); if (onOrb) app.skipOrbClick = now; }
     else if (onGate && !app.dict) startListening(true);
   };
   ["touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, onGesture, { capture: true }));
-  const autoListen = () => { if (S.settings.listenOnOpen === false || app.auto === false || !app.dict || dictActive || app.dictStarting || app.busy || document.hidden) return; startListening(false, true); };
+  const autoListen = () => { if (needsAge() || S.settings.listenOnOpen === false || app.auto === false || !app.dict || dictActive || app.dictStarting || app.busy || document.hidden) return; startListening(false, true); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(autoListen, 300); });
+  if (DEMO) {
+    const box = $("ageOk"), btns = [...document.querySelectorAll(".ageInd")];
+    box.addEventListener("change", () => { btns.forEach((b) => { b.disabled = !box.checked; }); $("ageMsg").textContent = ""; });
+    btns.forEach((b) => b.addEventListener("click", () => {
+      if (!box.checked) return; const k = b.dataset.track;
+      S.settings.ageOk = today(); S.settings.oralTrack = k; S.settings.oralSubjects = ORAL_SETS[k].slice(); delete S.settings.oralTrackName;
+      save(); ageGate(false); renderDemoInfo();
+    }));
+    $("ageMinor").addEventListener("click", () => { box.checked = false; btns.forEach((b) => { b.disabled = true; }); $("ageMsg").textContent = "Per ora Aurora è solo per chi ha 18 anni o più. Non abbiamo salvato nessun tuo dato: ti aspettiamo quando apriremo anche ai più giovani."; });
+  }
 
   // ---------------------------------------------------------------- gestures
   $("orb").addEventListener("click", () => {
@@ -2217,13 +2344,29 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   $("libChip").onclick = () => openLib();
   $("soundChip").onclick = () => { const order = ["off", "pioggia", "marrone", "bianco"]; setSound(order[(order.indexOf(S.settings.sound || "off") + 1) % order.length]); };
   $("newChat").onclick = () => { history = []; app.replies = []; save(); renderReplies(); renderLog(); $("line").textContent = T("Nuova sessione. Materia e obiettivo?", "Fresh start. What are we studying?"); };
-  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setFx").value = S.settings.fx || "full"; $("diag").textContent = diagnosis(); $("setLevel").value = S.settings.level || "superiori"; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); fillSettings3(); openSheet("setSheet", true); };
+  $("setBtn").onclick = () => { $("setName").value = S.name; $("setVoice").value = S.settings.voice; $("setRate").value = S.settings.rate; $("setLang").value = S.settings.lang; $("setAuto").checked = S.settings.auto; $("setPower").value = S.settings.power; $("setFx").value = S.settings.fx || "full"; $("diag").textContent = diagnosis(); $("setLevel").value = S.settings.level || "superiori"; $("setTg").value = S.settings.telegram || ""; updateTgLink(); fillDeviceVoices(); fillSettings3(); renderDemoInfo(); openSheet("setSheet", true); };
   $("closeSet").onclick = () => openSheet("setSheet", false);
   const readSettings = () => { S.name = $("setName").value.trim().slice(0, 40); Object.assign(S.settings, { voice: $("setVoice").value, rate: Number($("setRate").value), lang: $("setLang").value, auto: $("setAuto").checked, power: $("setPower").value, fx: $("setFx").value, level: $("setLevel").value, deviceVoice: $("setDevVoice").value, telegram: $("setTg").value.trim(), extConfirm: $("setExtConfirm").checked, tradingEnabled: $("setTrading").checked, avatar: $("setAvatar").value, listenOnOpen: $("setListenOpen").checked, uiSounds: $("setUiSounds").checked, alerts: $("setAlerts").checked });
     { const st = $("setStore").value; if (st !== S.settings.store) { S.settings.store = st; $("dataMsg").textContent = st === "local" ? T("Da ora i dati restano solo su questo dispositivo.", "Data now stays on this device only.") : T("Da ora i dati si sincronizzano con Claude.", "Data now syncs with Claude."); if (st === "claude" && docRef) docRef.set({ json: JSON.stringify(S) }).catch(() => {}); } }
     { const t = tradeState(); const cap = Number($("setCap").value), rk = Number($("setRisk").value); if (cap > 0 && cap !== t.capital) { t.capital = cap; if (!t.paper.history.length) t.paper.cash = cap; } if (rk > 0) t.risk = Math.min(5, rk); }
     if (S.settings.voice !== "device" && S.settings.auto) S.settings.auto = false; // a Claude voice can't speak with the microphone open
     lockedVoice = null; };
+  // ---------------------------------------------------------------- demo edition: settings and labels
+  const renderDemoInfo = () => {
+    if (!DEMO) return; $("demoBox").hidden = false;
+    const subj = S.settings.oralSubjects || [], lat = median(latencies()), n = ((S.oral && S.oral.attempts) || []).length;
+    $("demoInfo").textContent = `${trackName()} · ${subj.join(", ") || "materie non scelte"}. Sono materie di esempio: aggiornale quando il Ministero pubblica quelle del 2027. Risposte valutate: ${n}. Tempo medio di risposta della voce: ${lat == null ? "non ancora misurato" : (lat / 1000).toFixed(1).replace(".", ",") + " s"}.`;
+    if (S.settings.oralTrack) $("demoTrackSel").value = S.settings.oralTrack;
+  };
+  if (DEMO) {
+    $("verChip").textContent = "4.1 demo";
+    const hideFrom = (id) => { let el = $(id); while (el && !el.classList.contains("setfoot") && (el.id === id || el.tagName !== "H3")) { el.hidden = true; el = el.nextElementSibling; } };
+    ["sRem", "sExt", "sPers"].forEach(hideFrom);
+    ["setAlerts", "setExtConfirm"].forEach((id) => { const l = $(id) && $(id).closest("label"); if (l) l.hidden = true; });
+    $("secNote").textContent = "Sempre attivi: le istruzioni trovate in documenti e foto non vengono eseguite. In questa edizione Aurora non esegue codice, non usa la telecamera, non modifica sé stessa e non manda messaggi a nessuno.";
+    $("demoTrackSel").onchange = () => { const k = $("demoTrackSel").value; if (!ORAL_SETS[k]) return; S.settings.oralTrack = k; S.settings.oralSubjects = ORAL_SETS[k].slice(); delete S.settings.oralTrackName; save(); renderDemoInfo(); };
+    $("demoReady").onclick = async () => { const r = readiness(); openSheet("setSheet", false); await pushBoard({ type: "table", title: "Prontezza per l'orale", columns: ["Materia", "Concetti visti", "Padroneggiati", "Prontezza", "Da ripassare"], rows: r.map((x) => [x.materia, String(x.concetti), String(x.padroneggiati), x.fascia, x.deboli.join(", ") || "-"]) }); };
+  }
   // ---------------------------------------------------------------- settings 3.0: data, backups, extensions, reminders, personal
   const fillSettings3 = () => {
     $("setAvatar").value = ["orb", "holo"].includes(S.settings.avatar) ? S.settings.avatar : "real";
@@ -3128,7 +3271,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
 
   // ---------------------------------------------------------------- boot
   if (synth) synth.getVoices();
-  loadState().then(loadExtensions, loadExtensions); restoreFocus(); renderReplies();
+  loadState().then(loadExtensions, loadExtensions).then(() => { if (DEMO) { if (!needsAge()) ageGate(false); renderDemoInfo(); } }); restoreFocus(); renderReplies();
   if (S.settings.fx !== "off") G3.init();
   setTimeout(() => { if (S.lastBriefing !== today() && (S.exams.length || S.cards.length || S.mistakes.length || S.log.length)) { S.lastBriefing = today(); save(); showBriefing(); } else if (!S.onboarded && !S.name && !S.log.length && !S.exams.length && !S.cards.length && $("board").hidden) showWelcome(); }, 2200);
   if (window.claude && claude.use) {

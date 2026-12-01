@@ -25,3 +25,5 @@ jobs:
           node-version: "22"
       - run: node --check web/aurora-jarvis.js
       - run: node --test tests/web/aurora-jarvis.test.mjs
+      - run: python3 scripts/build_demo.py --check
+      - run: node --test tests/web/aurora-demo.test.mjs
