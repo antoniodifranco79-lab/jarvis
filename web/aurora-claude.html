@@ -289,6 +289,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
 <div id="ageGate" hidden role="dialog" aria-modal="true" aria-labelledby="agTitle"><div class="ag-in">
   <h2 id="agTitle">Allenamento per l'orale di maturità</h2>
   <p>Aurora è un'intelligenza artificiale: ti interroga a voce sulle tue materie, ti dice cosa mancava e ti ricorda quando ripassare. Può sbagliare e non garantisce nessun voto.</p>
+  <p>Quando hai finito di rispondere, di' «ho finito»: Aurora ti risponde subito.</p>
   <p>Le risposte valutate vengono salvate nel tuo account Claude e su questo dispositivo. Dalle impostazioni puoi esportarle o cancellarle.</p>
   <label class="ag-check"><input type="checkbox" id="ageOk"> Ho 18 anni o più</label>
   <p class="ag-q">Che indirizzo fai?</p>
@@ -487,7 +488,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   const DEMO = EDITION === "demo";
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max", store: "claude", tradingEnabled: false, extConfirm: false, avatar: DEMO ? "orb" : "real", listenOnOpen: true, uiSounds: true } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: DEMO ? "fast" : "max", store: "claude", tradingEnabled: false, extConfirm: false, avatar: DEMO ? "orb" : "real", listenOnOpen: true, uiSounds: true } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -1235,7 +1236,7 @@ Answer with JSON only: {"name": "short-kebab-name", "title": "Titolo breve in it
     );
   }
   const oralPersona = () => `ORAL EXAM TRAINING (this edition of Aurora). The student is an adult (18+, confirmed) preparing the Italian maturità oral exam. Track: ${trackName()}. Subjects: ${(S.settings.oralSubjects || []).join(", ") || "not chosen yet: ask them, then call set_oral_subjects"}. The colloquio opens with the student's autonarrazione (their own account of their school years) and then covers the subjects; staying silent without reason fails the exam.
-Your job is to interrogate aloud, one question at a time, like a fair member of the commission. Start a training session by calling oral_status; begin with the reviews that are due, then alternate subjects, and every three or four questions ask a linking question across two subjects. After every spoken answer call grade_answer, then say in one or two sentences what was good and what was missing, and ask the next question. If they stall, give a small hint to restart, not the answer. Offer autonarrazione practice too: let them talk for two or three minutes, then comment on structure, pauses and missing parts. Use the board for formulas and schemes. Never predict a grade or a score: oral_readiness shows readiness bands. You are an AI and can be wrong: say so plainly if asked and accept corrections. Reminders: add_study_reminder gives a daily calendar file.`;
+Your job is to interrogate aloud, one question at a time, like a fair member of the commission. Start a training session by calling oral_status; begin with the reviews that are due, then alternate subjects, and every three or four questions ask a linking question across two subjects. After every spoken answer call grade_answer, then say in one or two sentences what was good and what was missing, and ask the next question. If they stall, give a small hint to restart, not the answer. Offer autonarrazione practice too: let them talk for two or three minutes, then comment on structure, pauses and missing parts. Use the board for formulas and schemes. At the first question of a session tell them once that saying "ho finito" at the end of an answer makes you reply straight away. Keep spoken replies short: two sentences of feedback, then the next question. Never predict a grade or a score: oral_readiness shows readiness bands. You are an AI and can be wrong: say so plainly if asked and accept corrections. Reminders: add_study_reminder gives a daily calendar file.`;
   const personaText = () => { const p = persona(); return DEMO ? p.split("\n").filter((l) => !/^(Reminders|Do anything|Camera|Self-improvement|Study plans):/.test(l)).join("\n") + "\n" + oralPersona() : p; };
 
   const persona = () => `You are Aurora, ${S.name ? S.name + "'s" : "the student's"} personal study system, speaking aloud through a helmet-style voice interface.
@@ -1389,6 +1390,8 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       onPartial: (h) => { L.p.push(h); }, onFinal: (h) => { L.f.push(h); }, onState: (h) => { L.s.push(h); },
     };
   };
+  // "ho finito", "è tutto", "fine": the student closes the answer and Aurora replies at once
+  const DONE_RE = /(?:^|\s)(?:ho finito|ho detto tutto|è tutto|basta così|passo)[\s.!]*$/i;
   const submitHeard = () => {
     clearTimeout(silenceTimer);
     const text = heardText.trim(); heardText = "";
@@ -1398,7 +1401,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   };
   const wireDictation = (d) => {
     d.onPartial(({ text }) => { if (ignoring()) return; $("heard").textContent = (heardText + " " + text).trim(); G3.hear($("heard").textContent); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 2300); });
-    d.onFinal(({ text }) => { if (ignoring()) return; app.finalAt = performance.now(); heardText = (heardText + " " + text).trim(); $("heard").textContent = heardText; G3.hear(heardText); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, 1500); });
+    d.onFinal(({ text }) => { if (ignoring()) return; app.finalAt = performance.now(); heardText = (heardText + " " + text).trim(); $("heard").textContent = heardText; G3.hear(heardText); clearTimeout(silenceTimer); silenceTimer = setTimeout(submitHeard, DONE_RE.test(heardText) ? 0 : 900); });
     d.onState(({ state, reason }) => {
       app.dictStarting = false;
       if (state === "listening") { dictActive = true; if (!app.busy && !speakingNow()) setState("listening"); }
@@ -1940,7 +1943,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
   ];
   const pickTools = (text, all, max) => {
     if (app.trading) { const keep = new Set([...TRADE_NAMES, "show_table", "show_notes", "show_plot", "run_code", "make_file", "remember", "schedule_reminder", "list_reminders", "cancel_reminder", "calculate", "suggest_replies", "board_fullscreen"]); let l = all.filter((x) => keep.has(x.name)); if (max && l.length > max) l = l.slice(0, max); return l; }
-    const names = new Set(CORE_TOOLS); const t = String(text || "");
+    const names = new Set(DEMO ? ["remember", "set_student_name", "show_notes", "show_diagram", "show_table", "show_steps", "calculate", "suggest_replies", "use_skill"] : CORE_TOOLS); const t = String(text || "");
     TOOL_ROUTES.forEach(([re, ts]) => { if (re.test(t)) ts.forEach((n) => names.add(n)); });
     EXT.routes.forEach((r) => { try { if (r.re.test(t)) r.names.forEach((n) => names.add(n)); } catch {} }); EXT.tools.forEach((x) => names.add(x.name));
     TRADE_NAMES.forEach((n) => names.delete(n));
