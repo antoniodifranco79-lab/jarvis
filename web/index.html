@@ -2152,7 +2152,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     // lips, chin), lit by a key light so the features read, almond eyes that blink and follow you, lips and a jaw that
     // move while she speaks, long hair that sways, neck and shoulders. A scanning band crosses her face while she thinks.
     let face = null;
-    const FS = 1.5, FY = 0.42, EPS = 0.012;
+    const FS = 1.85, FY = 0.22, EPS = 0.012, EYE = 0x5ccbff;
     const gauss = (a, b) => Math.exp(-(a * a + b * b));
     const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
     // unit-sphere direction -> head surface (world units), with the jaw weight
@@ -2215,10 +2215,10 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       const N = phone ? 3800 : 7000, P = [], Nn = [], J = [], R = []; const golden = Math.PI * (3 - Math.sqrt(5));
       for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = golden * i; const x = Math.cos(th) * r, z = Math.sin(th) * r;
         if (z < -0.1 && Math.random() < 0.6) continue; const j = 0.035; const h = headPoint(x + (Math.random() - 0.5) * j, y + (Math.random() - 0.5) * j, z + (Math.random() - 0.5) * j); P.push(...h.p); Nn.push(...h.n); J.push(h.jaw); R.push(Math.random()); }
-      const neckTop = -0.62 * FS + FY, shoulderY = -1.55 * FS + FY;
+      const neckTop = -0.62 * FS + FY, shoulderY = -1.38 * FS + FY;
       for (let i = 0; i < (phone ? 900 : 1700); i++) { // neck flaring into shoulders, front half brighter
         const a = (Math.random() - 0.5) * Math.PI * 1.7, hgt = Math.random(); const flare = smooth(0.45, 1, hgt);
-        const rx = (0.3 + flare * 1.25) * FS, rz = (0.27 + flare * 0.32) * FS, yy = neckTop - hgt * (neckTop - shoulderY) - flare * flare * 0.25 * FS * Math.abs(Math.sin(a));
+        const rx = (0.3 + flare * 0.92) * FS, rz = (0.27 + flare * 0.28) * FS, yy = neckTop - hgt * (neckTop - shoulderY) - flare * flare * 0.25 * FS * Math.abs(Math.sin(a));
         P.push(Math.sin(a) * rx, yy, Math.cos(a) * rz - 0.05 * FS); Nn.push(...norm3([Math.sin(a), flare * 0.6, Math.cos(a)])); J.push(0); R.push(Math.random() * (1 - hgt * 0.5)); }
       g.add(new T3.Points(geo(P, Nn, J, R), mat(FACE_FS(true, "1.0"), true)));
       // 2. contour slices on the front of the face, like a hologram scan
@@ -2234,7 +2234,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
         const front = Math.random() < 0.28; const side = Math.random() < 0.5 ? -1 : 1;
         const phi0 = front ? side * (0.08 + Math.random() * 0.9) : side * (0.95 + Math.random() * 1.6);
         const y0 = front ? 0.84 + Math.random() * 0.13 : 0.3 + Math.random() * 0.62; const yStart = y0 * FS * 1.04 + FY;
-        const endY = (-1.05 - Math.random() * 0.6) * FS + FY, rnd = Math.random(), lift = 0.04 + Math.random() * 0.06; let rPrev = 0, prev = null;
+        const endY = (-0.98 - Math.random() * 0.42) * FS + FY, rnd = Math.random(), lift = 0.04 + Math.random() * 0.06; let rPrev = 0, prev = null;
         for (let s2 = 0; s2 <= 24; s2++) { const k = s2 / 24;
           const phi = Math.sign(phi0) * Math.max(Math.abs(phi0), Math.abs(phi0) + (1.3 - Math.abs(phi0)) * smooth(0, front ? 0.16 : 0.4, k));
           const yy = yStart + (endY - yStart) * Math.pow(k, front ? 1.7 : 1.25); const below = yy < chinY;
@@ -2271,10 +2271,11 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
         const lidM = new T3.LineBasicMaterial({ color: 0xdfe8f2, transparent: true, opacity: 0.85, blending: T3.AdditiveBlending, depthWrite: false });
         const upper = new T3.Line(new T3.BufferGeometry().setFromPoints(lidPts(true)), lidM), lower = new T3.Line(new T3.BufferGeometry().setFromPoints(lidPts(false)), lidM.clone()); lower.material.opacity = 0.45;
         const ringPts = []; for (let j = 0; j <= 40; j++) { const a = (j / 40) * Math.PI * 2; ringPts.push(new T3.Vector3(Math.cos(a) * 0.052 * k, Math.sin(a) * 0.052 * k, 0.004)); }
-        const ringM = new T3.LineBasicMaterial({ color: RED3, transparent: true, opacity: 0.95, blending: T3.AdditiveBlending, depthWrite: false }); const ring = new T3.Line(new T3.BufferGeometry().setFromPoints(ringPts), ringM);
-        const pupil = new T3.Sprite(new T3.SpriteMaterial({ map: glowTexture(), color: RED3, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); pupil.scale.set(0.2 * k, 0.2 * k, 1);
+        const ringM = new T3.LineBasicMaterial({ color: EYE, transparent: true, opacity: 1, blending: T3.AdditiveBlending, depthWrite: false }); const ring = new T3.Line(new T3.BufferGeometry().setFromPoints(ringPts), ringM);
+        const pupil = new T3.Sprite(new T3.SpriteMaterial({ map: glowTexture(), color: EYE, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); pupil.scale.set(0.2 * k, 0.2 * k, 1);
+        const irisGlow = new T3.Sprite(new T3.SpriteMaterial({ map: pupil.material.map, color: 0x2f9bff, transparent: true, opacity: 0.75, depthWrite: false, blending: T3.AdditiveBlending })); irisGlow.scale.set(0.13 * k, 0.13 * k, 1);
         const hi = new T3.Sprite(new T3.SpriteMaterial({ map: pupil.material.map, color: 0xffffff, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); hi.scale.set(0.06 * k, 0.06 * k, 1); hi.position.set(0.018 * k, 0.02 * k, 0.01);
-        const iris = new T3.Group(); iris.add(ring, pupil, hi); const lids = new T3.Group(); lids.add(upper, lower); e.add(lids, iris); g.add(e); eyes.push({ e, iris, pupil, lids }); accMats.push(ringM, pupil.material);
+        const iris = new T3.Group(); iris.add(irisGlow, ring, pupil, hi); const lids = new T3.Group(); lids.add(upper, lower); e.add(lids, iris); g.add(e); eyes.push({ e, iris, pupil, lids });
       });
       // 6. mouth glow, between the lips
       const m = headPoint(0, -0.47, Math.sqrt(1 - 0.47 * 0.47));
