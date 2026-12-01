@@ -264,7 +264,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
 
 <div class="app">
   <header>
-    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">3.1</span></div>
+    <div class="brand"><h1>AURORA</h1><small id="sub">sistema di studio</small><span class="chip" id="verChip" style="margin-left:10px;border-color:var(--red-dim);color:var(--red)">3.2</span></div>
     <div class="chips">
       <span class="chip" id="tradeChip" hidden>trading</span>
       <button class="chip" type="button" id="libChip" title="Libreria funzioni (Ctrl+K)">funzioni</button>
@@ -379,7 +379,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   <h3 class="seth" id="sGen">Generale</h3>
   <p id="diag" style="margin:0;font-family:var(--font-mono);font-size:.72rem;letter-spacing:.04em;color:var(--muted)"></p>
   <label>Aspetto di Aurora
-    <select id="setAvatar"><option value="face">Volto 3D olografico</option><option value="orb">Nucleo energetico con anelli</option></select>
+    <select id="setAvatar"><option value="real">Volto realistico 3D</option><option value="holo">Volto olografico di luce</option><option value="orb">Nucleo energetico con anelli</option></select>
   </label>
   <label>Grafica 3D
     <select id="setFx"><option value="full">Completa (bagliore cinematografico)</option><option value="lite">Leggera (più veloce)</option><option value="off">Spenta (quadrante 2D)</option></select>
@@ -434,7 +434,7 @@ body.trading #tradeChip { border-color: #19e68c; color: #19e68c; animation: live
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- state (kept per person in the artifact's db)
-  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max", store: "claude", tradingEnabled: false, extConfirm: false, avatar: "face" } });
+  const blank = () => ({ name: "", facts: [], cards: [], log: [], board: [], materials: [], exams: [], mistakes: [], journal: [], chat: [], focus: null, settings: { mode: "standard", sound: "off", voice: "device", deviceVoice: "", telegram: "", level: "superiori", rate: 0.95, lang: "it", auto: true, power: "max", store: "claude", tradingEnabled: false, extConfirm: false, avatar: "real" } });
   let S = blank();
   let history = []; // this conversation only
   let db = null, docRef = null, saveTimer = null;
@@ -784,8 +784,8 @@ Se la risposta contiene "FLOOD", "ERROR" o "within 65 seconds", aspetta 75 secon
     if (e.key.toLowerCase() !== "f" || e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
     if ($("board").hidden && !S.board.length) return; e.preventDefault(); boardFull();
   });
-  tools.push({ name: "set_appearance", description: "Change how Aurora looks in the centre: her 3D holographic face, or the energy core with rings. Use for 'mostrami la tua faccia', 'torna al nucleo', 'cambia aspetto'.", inputSchema: { type: "object", properties: { look: { type: "string", enum: ["face", "orb"] } }, required: ["look"] },
-    execute: ({ look }) => { S.settings.avatar = look === "orb" ? "orb" : "face"; save(); return { appearance: S.settings.avatar, note: G3.ready ? "changed" : "3D is off on this device: turn on 3D graphics in Settings" }; } });
+  tools.push({ name: "set_appearance", description: "Change how Aurora looks in the centre: real = her realistic 3D face (default), holo = her face made of light points, orb = the energy core with rings. Use for 'mostrami la tua faccia', 'faccia olografica', 'torna al nucleo', 'cambia aspetto'.", inputSchema: { type: "object", properties: { look: { type: "string", enum: ["real", "holo", "orb"] } }, required: ["look"] },
+    execute: ({ look }) => { S.settings.avatar = ["orb", "holo"].includes(look) ? look : "real"; save(); return { appearance: S.settings.avatar, note: G3.ready ? "changed" : "3D is off on this device: turn on 3D graphics in Settings" }; } });
   tools.push({ name: "board_fullscreen", description: "Open the board full screen (or back to normal). Use for 'lavagna a tutto schermo', 'ingrandisci la lavagna', 'schermo intero'.", inputSchema: { type: "object", properties: { on: { type: "boolean" } } },
     execute: ({ on = true }) => (S.board.length || !$("board").hidden ? { full_screen: boardFull(on !== false) } : { full_screen: false, note: "the board is empty: show something first" }) });
 
@@ -2027,7 +2027,7 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
     lockedVoice = null; };
   // ---------------------------------------------------------------- settings 3.0: data, backups, extensions, reminders, personal
   const fillSettings3 = () => {
-    $("setAvatar").value = S.settings.avatar || "face";
+    $("setAvatar").value = ["orb", "holo"].includes(S.settings.avatar) ? S.settings.avatar : "real";
     $("setStore").value = S.settings.store || "claude"; $("setExtConfirm").checked = !!S.settings.extConfirm; $("setTrading").checked = !!S.settings.tradingEnabled;
     const t = tradeState(); $("setCap").value = t.capital; $("setRisk").value = t.risk; $("dataMsg").textContent = ""; renderExtBox();
   };
@@ -2285,6 +2285,282 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       d.look.x += (px * 0.03 - d.look.x) * k(0.15); d.look.y += (-py * 0.02 - d.look.y) * k(0.15);
       d.eyes.forEach((e) => { e.e.scale.set(1, Math.max(0.05, lid * narrow), 1); e.iris.position.set(d.look.x, d.look.y, 0); e.pupil.scale.setScalar((0.17 + lv * 0.1 + (s === "listening" ? 0.04 : 0)) * FS / 1.5); });
     };
+    // Face geometry: MediaPipe canonical face model (468 points), Copyright Google LLC, Apache License 2.0
+    // https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_geometry/data/canonical_face_model.obj
+    const MP_V = "0,-3.41,5.98,0,-1.13,7.48,0,-2.09,6.06,-0.46,0.96,6.63,0,-0.46,7.59,0,0.37,7.24,0,2.47,5.79,-4.25,2.58,3.28,0,4.02,5.28,0,4.89,5.39,0,8.26,4.48,0,-3.71,5.86,0,-3.92,5.57,0,-3.99,5.22,0,-4.54,5.4,0,-4.75,5.53,0,-5.02,5.6,0,-5.37,5.54,0,-6.15,5.07,0,-1.5,7.11,-0.42,-1.47,6.45,-7.09,5.43,0.1,-2.63,2.04,3.85,-3.2,1.99,3.8,-3.78,2.04,3.65,-4.47,2.42,3.16,-2.16,2.19,3.85,-3.21,3.22,4.12,-2.67,3.21,4.09,-3.75,3.17,3.97,-4.16,3.06,3.72,-5.06,1.93,2.78,-2.27,-7.43,4.39,-4.45,2.66,3.17,-7.21,2.26,0.07,-5.8,2.35,2.2,-2.84,-0.72,4.43,-0.71,-3.33,5.88,-0.61,-3.92,5.44,-1.43,-3.5,5.5,-1.91,-3.8,5.03,-1.13,-3.97,5.19,-1.56,-4.08,4.84,-2.65,-5,4.19,-0.43,-1.09,7.36,-0.5,-0.48,7.44,-5.25,3.88,3.36,-1.72,0.97,4.56,-1.61,-0.94,5.81,-1.65,-0.61,5.58,-4.77,-0.7,3.53,-0.48,0.3,7.1,-3.73,4.51,4.55,-4.59,4.3,4.05,-6.28,6.62,1.43,-1.22,4.14,5.11,-2.19,3.1,4,-3.1,-4.35,4.1,-6.72,-4.79,-1.75,-1.19,-1.31,5.74,-0.73,-1.59,5.83,-2.46,-4.34,4.28,-2.2,-4.3,4.16,-4.99,4.8,3.75,-1.59,-1.26,5.46,-2.64,4.52,4.92,-2.76,5.1,5.02,-3.52,8.01,3.73,-5.6,5.72,2.72,-3.06,6.57,4.53,-5.72,4.25,2.83,-6.37,4.79,1.59,-0.67,-3.69,5.74,-1.26,-3.79,5.42,-1.73,-3.95,5,-1.04,-1.46,5.66,-2.32,-4.33,4.26,-2.06,-4.48,4.52,-2.15,-4.28,4.04,-0.95,-1.04,6.51,-1.47,-4.04,4.6,-1.02,-3.99,4.93,-0.53,-3.99,5.14,-0.77,-6.1,4.99,-0.7,-5.29,5.45,-0.67,-4.95,5.51,-0.63,-4.7,5.45,-0.58,-4.52,5.34,-1.54,-4.42,4.75,-1.62,-4.48,4.81,-1.73,-4.62,4.85,-1.84,-4.83,4.82,-2.37,-3.11,4.87,-7.54,-1.05,-2.43,0,-1.72,6.6,-1.83,-4.4,4.4,-1.93,-4.41,4.5,-0.6,-2.01,5.87,-1.41,-1.71,5.24,-0.66,-1.82,5.86,-2.34,0.57,4.29,-3.33,0.1,4.11,-1.73,-0.92,5.27,-5.13,7.49,2.66,-4.54,6.32,3.68,-3.99,5.11,4.47,-2.17,-5.44,4.46,-1.4,5.01,5.32,-1.62,6.6,4.92,-1.89,8.24,4.27,-4.2,2.24,3.38,-5.73,1.41,2.43,-1.86,2.36,3.84,-4.99,3.07,3.08,-1.3,1.42,4.83,-1.31,-0.67,6.42,-6.47,0.94,1.69,-5.26,0.95,2.97,-4.43,0.72,3.52,-3.3,0.86,3.87,-2.43,1.13,4.04,-1.82,1.47,4.22,-0.56,2.31,5.57,-6.34,-0.53,1.88,-5.59,3.21,2.69,-0.24,-1.46,7.07,-1.61,0.34,4.9,-7.74,2.36,-2.01,-1.39,1.85,4.45,-1.79,-0.98,4.85,-4.67,2.66,3.08,-1.33,-0.28,6.1,-7.27,-2.89,-2.25,-1.86,2.59,3.76,-0.92,0.07,6.67,-5,-6.14,1.89,-5.09,-7.18,0.71,-7.16,-0.81,-0.07,-5.84,-5.25,0.92,-6.85,3.66,0.72,-2.41,-8.26,4.12,-0.18,-1.69,6.57,-2.1,-0.16,4.57,-6.41,2.24,1.56,-3.67,2.36,3.64,-3.18,2.29,3.78,-2.2,-4.6,4.48,-6.23,-1.94,1.66,-1.29,-9.3,4.09,-3.21,-8.53,2.8,-4.07,-7.99,1.93,0,6.55,5.03,0,-9.4,4.26,-2.72,2.32,3.78,-2.29,2.4,3.7,-2,2.5,3.69,-6.13,3.4,2.04,-2.29,2.89,3.78,-2.72,2.96,3.87,-3.18,2.96,3.88,-3.67,2.93,3.72,-4.02,2.86,3.48,-7.56,4.11,-0.99,-4.02,2.48,3.44,0,-2.52,5.93,-1.78,-2.68,5.21,-1.22,-1.18,5.95,-0.73,-2.54,5.82,0,3.27,5.24,-4.14,-7,2.67,-3.31,-7.66,3.38,-1.31,-8.64,4.7,-5.94,-6.22,-0.63,-2,2.74,3.74,-0.9,1.24,5.75,0,-8.77,4.89,-2.31,-8.97,3.61,-6.95,-2.44,-0.13,-1.1,-4.46,5.12,-1.18,-4.58,5.19,-1.26,-4.79,5.24,-1.33,-5.11,5.21,-1.55,-5.82,4.76,-1.95,-4.18,4.43,-2.12,-4.14,4.56,-2.29,-4.05,4.58,-2.85,-3.67,4.48,-5.28,-2.24,2.86,-0.95,1.91,5.2,-1.31,3.1,4.23,-1.78,2.86,3.88,-1.85,-4.1,4.25,-5.44,-4.03,2.11,-0.77,3.18,4.86,-1.94,-6.61,4.52,0,1.06,6.77,-0.52,1.58,6.15,0,1.73,6.32,-1.25,0.23,5.68,0,-7.94,5.18,0,-6.99,5.15,-1,-6.93,4.98,-3.29,-5.38,3.8,-2.31,-1.57,4.59,-2.68,-6.11,4.1,-3.83,-1.54,4.14,-2.96,-2.27,4.44,-4.39,-2.68,3.64,-1.22,-7.83,4.97,-1.54,-0.14,5.2,-3.88,-6.04,3.31,-3.08,-6.81,3.81,-3.75,-4.5,3.73,-6.09,-3.21,1.47,-4.59,-4.73,2.98,-6.58,-3.94,0.07,-3.49,-3.2,4.13,-1.26,0.8,5.31,-1.13,-0.93,6.54,-1.44,-1.14,5.91,-0.92,-0.53,7,-1.76,3.53,4.33,-2.63,3.71,4.36,-3.39,3.72,4.31,-4.08,3.68,4.08,-4.62,3.47,3.65,-5.17,2.54,2.67,-7.3,0.76,-0.05,-4.71,1.65,3.11,-4.07,1.48,3.48,-3.27,1.47,3.73,-2.53,1.62,3.87,-1.97,1.86,3.96,-1.58,2.1,4.08,-7.66,0.67,-2.44,-1.4,-1.34,5.63,-0.88,0.66,6.23,-0.77,-0.97,7.08,-0.46,-1.33,6.79,-0.75,-1.07,6.8,-1.24,-1.59,5.48,-0.39,-1.41,6.96,-0.32,-1.61,6.51,-1.64,2.56,3.86,-1.26,2.47,4.2,-1.03,2.38,4.62,-4.25,2.77,3.32,-4.53,2.91,3.34,0.46,0.96,6.63,4.25,2.58,3.28,0.42,-1.47,6.45,7.09,5.43,0.1,2.63,2.04,3.85,3.2,1.99,3.8,3.78,2.04,3.65,4.47,2.42,3.16,2.16,2.19,3.85,3.21,3.22,4.12,2.67,3.21,4.09,3.75,3.17,3.97,4.16,3.06,3.72,5.06,1.93,2.78,2.27,-7.43,4.39,4.45,2.66,3.17,7.21,2.26,0.07,5.8,2.35,2.2,2.84,-0.72,4.43,0.71,-3.33,5.88,0.61,-3.92,5.44,1.43,-3.5,5.5,1.91,-3.8,5.03,1.13,-3.97,5.19,1.56,-4.08,4.84,2.65,-5,4.19,0.43,-1.09,7.36,0.5,-0.48,7.44,5.25,3.88,3.36,1.72,0.97,4.56,1.61,-0.94,5.81,1.65,-0.61,5.58,4.77,-0.7,3.53,0.48,0.3,7.1,3.73,4.51,4.55,4.59,4.3,4.05,6.28,6.62,1.43,1.22,4.14,5.11,2.19,3.1,4,3.1,-4.35,4.1,6.72,-4.79,-1.75,1.19,-1.31,5.74,0.73,-1.59,5.83,2.46,-4.34,4.28,2.2,-4.3,4.16,4.99,4.8,3.75,1.59,-1.26,5.46,2.64,4.52,4.92,2.76,5.1,5.02,3.52,8.01,3.73,5.6,5.72,2.72,3.06,6.57,4.53,5.72,4.25,2.83,6.37,4.79,1.59,0.67,-3.69,5.74,1.26,-3.79,5.42,1.73,-3.95,5,1.04,-1.46,5.66,2.32,-4.33,4.26,2.06,-4.48,4.52,2.15,-4.28,4.04,0.95,-1.04,6.51,1.47,-4.04,4.6,1.02,-3.99,4.93,0.53,-3.99,5.14,0.77,-6.1,4.99,0.7,-5.29,5.45,0.67,-4.95,5.51,0.63,-4.7,5.45,0.58,-4.52,5.34,1.54,-4.42,4.75,1.62,-4.48,4.81,1.73,-4.62,4.85,1.84,-4.83,4.82,2.37,-3.11,4.87,7.54,-1.05,-2.43,1.83,-4.4,4.4,1.93,-4.41,4.5,0.6,-2.01,5.87,1.41,-1.71,5.24,0.66,-1.82,5.86,2.34,0.57,4.29,3.33,0.1,4.11,1.73,-0.92,5.27,5.13,7.49,2.66,4.54,6.32,3.68,3.99,5.11,4.47,2.17,-5.44,4.46,1.4,5.01,5.32,1.62,6.6,4.92,1.89,8.24,4.27,4.2,2.24,3.38,5.73,1.41,2.43,1.86,2.36,3.84,4.99,3.07,3.08,1.3,1.42,4.83,1.31,-0.67,6.42,6.47,0.94,1.69,5.26,0.95,2.97,4.43,0.72,3.52,3.3,0.86,3.87,2.43,1.13,4.04,1.82,1.47,4.22,0.56,2.31,5.57,6.34,-0.53,1.88,5.59,3.21,2.69,0.24,-1.46,7.07,1.61,0.34,4.9,7.74,2.36,-2.01,1.39,1.85,4.45,1.79,-0.98,4.85,4.67,2.66,3.08,1.33,-0.28,6.1,7.27,-2.89,-2.25,1.86,2.59,3.76,0.92,0.07,6.67,5,-6.14,1.89,5.09,-7.18,0.71,7.16,-0.81,-0.07,5.84,-5.25,0.92,6.85,3.66,0.72,2.41,-8.26,4.12,0.18,-1.69,6.57,2.1,-0.16,4.57,6.41,2.24,1.56,3.67,2.36,3.64,3.18,2.29,3.78,2.2,-4.6,4.48,6.23,-1.94,1.66,1.29,-9.3,4.09,3.21,-8.53,2.8,4.07,-7.99,1.93,2.72,2.32,3.78,2.29,2.4,3.7,2,2.5,3.69,6.13,3.4,2.04,2.29,2.89,3.78,2.72,2.96,3.87,3.18,2.96,3.88,3.67,2.93,3.72,4.02,2.86,3.48,7.56,4.11,-0.99,4.02,2.48,3.44,1.78,-2.68,5.21,1.22,-1.18,5.95,0.73,-2.54,5.82,4.14,-7,2.67,3.31,-7.66,3.38,1.31,-8.64,4.7,5.94,-6.22,-0.63,2,2.74,3.74,0.9,1.24,5.75,2.31,-8.97,3.61,6.95,-2.44,-0.13,1.1,-4.46,5.12,1.18,-4.58,5.19,1.26,-4.79,5.24,1.33,-5.11,5.21,1.55,-5.82,4.76,1.95,-4.18,4.43,2.12,-4.14,4.56,2.29,-4.05,4.58,2.85,-3.67,4.48,5.28,-2.24,2.86,0.95,1.91,5.2,1.31,3.1,4.23,1.78,2.86,3.88,1.85,-4.1,4.25,5.44,-4.03,2.11,0.77,3.18,4.86,1.94,-6.61,4.52,0.52,1.58,6.15,1.25,0.23,5.68,1,-6.93,4.98,3.29,-5.38,3.8,2.31,-1.57,4.59,2.68,-6.11,4.1,3.83,-1.54,4.14,2.96,-2.27,4.44,4.39,-2.68,3.64,1.22,-7.83,4.97,1.54,-0.14,5.2,3.88,-6.04,3.31,3.08,-6.81,3.81,3.75,-4.5,3.73,6.09,-3.21,1.47,4.59,-4.73,2.98,6.58,-3.94,0.07,3.49,-3.2,4.13,1.26,0.8,5.31,1.13,-0.93,6.54,1.44,-1.14,5.91,0.92,-0.53,7,1.76,3.53,4.33,2.63,3.71,4.36,3.39,3.72,4.31,4.08,3.68,4.08,4.62,3.47,3.65,5.17,2.54,2.67,7.3,0.76,-0.05,4.71,1.65,3.11,4.07,1.48,3.48,3.27,1.47,3.73,2.53,1.62,3.87,1.97,1.86,3.96,1.58,2.1,4.08,7.66,0.67,-2.44,1.4,-1.34,5.63,0.88,0.66,6.23,0.77,-0.97,7.08,0.46,-1.33,6.79,0.75,-1.07,6.8,1.24,-1.59,5.48,0.39,-1.41,6.96,0.32,-1.61,6.51,1.64,2.56,3.86,1.26,2.47,4.2,1.03,2.38,4.62,4.25,2.77,3.32,4.53,2.91,3.34";
+    const MP_F = "173,155,133,246,33,7,382,398,362,263,466,249,308,415,324,78,95,191,356,389,264,127,34,162,368,264,389,139,162,34,267,0,302,37,72,0,11,302,0,11,0,72,349,451,350,120,121,231,452,350,451,232,231,121,267,302,269,37,39,72,303,269,302,73,72,39,357,343,350,128,121,114,277,350,343,47,114,121,350,452,357,121,128,232,453,357,452,233,232,128,299,333,297,69,67,104,332,297,333,103,104,67,175,152,396,175,171,152,377,396,152,148,152,171,381,384,382,154,155,157,398,382,384,173,157,155,280,347,330,50,101,118,348,330,347,119,118,101,269,303,270,39,40,73,304,270,303,74,73,40,9,336,151,9,151,107,337,151,336,108,107,151,344,278,360,115,131,48,279,360,278,49,48,131,262,431,418,32,194,211,424,418,431,204,211,194,304,408,270,74,40,184,409,270,408,185,184,40,272,310,407,42,183,80,415,407,310,191,80,183,322,270,410,92,186,40,409,410,270,185,40,186,347,449,348,118,119,229,450,348,449,230,229,119,434,432,430,214,210,212,422,430,432,202,212,210,313,314,18,83,18,84,17,18,314,17,84,18,307,375,306,77,76,146,291,306,375,61,146,76,259,387,260,29,30,160,388,260,387,161,160,30,286,414,384,56,157,190,398,384,414,173,190,157,418,424,406,194,182,204,335,406,424,106,204,182,367,416,364,138,135,192,434,364,416,214,192,135,391,423,327,165,98,203,358,327,423,129,203,98,298,301,284,68,54,71,251,284,301,21,71,54,4,275,5,4,5,45,281,5,275,51,45,5,254,373,253,24,23,144,374,253,373,145,144,23,320,321,307,90,77,91,375,307,321,146,91,77,280,425,411,50,187,205,427,411,425,207,205,187,421,313,200,201,200,83,18,200,313,18,83,200,335,321,406,106,182,91,405,406,321,181,91,182,405,321,404,181,180,91,320,404,321,90,91,180,17,314,16,17,16,84,315,16,314,85,84,16,425,266,426,205,206,36,423,426,266,203,36,206,369,396,400,140,176,171,377,400,396,148,171,176,391,269,322,165,92,39,270,322,269,40,39,92,417,465,413,193,189,245,464,413,465,244,245,189,257,258,386,27,159,28,385,386,258,158,28,159,260,388,467,30,247,161,466,467,388,246,161,247,248,456,419,3,196,236,399,419,456,174,236,196,333,298,332,104,103,68,284,332,298,54,68,103,285,8,417,55,193,8,168,417,8,168,8,193,340,261,346,111,117,31,448,346,261,228,31,117,285,417,441,55,221,193,413,441,417,189,193,221,327,460,326,98,97,240,328,326,460,99,240,97,277,355,329,47,100,126,371,329,355,142,126,100,309,392,438,79,218,166,439,438,392,219,166,218,381,382,256,154,26,155,341,256,382,112,155,26,360,279,420,131,198,49,429,420,279,209,49,198,365,364,379,136,150,135,394,379,364,169,135,150,355,277,437,126,217,47,343,437,277,114,47,217,443,444,282,223,52,224,283,282,444,53,224,52,281,275,363,51,134,45,440,363,275,220,45,134,431,262,395,211,170,32,369,395,262,140,32,170,337,299,338,108,109,69,297,338,299,67,69,109,335,273,321,106,91,43,375,321,273,146,43,91,348,450,349,119,120,230,451,349,450,231,230,120,467,359,342,247,113,130,446,342,359,226,130,113,282,283,334,52,105,53,293,334,283,63,53,105,250,458,462,20,242,238,461,462,458,241,238,242,276,353,300,46,70,124,383,300,353,156,124,70,325,292,324,96,95,62,308,324,292,78,62,95,283,276,293,53,63,46,300,293,276,70,46,63,447,264,345,227,116,34,372,345,264,143,34,116,352,345,346,123,117,116,340,346,345,111,116,117,1,19,274,1,44,19,354,274,19,125,19,44,248,281,456,3,236,51,363,456,281,134,51,236,425,426,427,205,207,206,436,427,426,216,206,207,380,381,252,153,22,154,256,252,381,26,154,22,391,393,269,165,39,167,267,269,393,37,167,39,199,428,200,199,200,208,421,200,428,201,208,200,330,329,266,101,36,100,371,266,329,142,100,36,422,432,273,202,43,212,287,273,432,57,212,43,290,250,328,60,99,20,462,328,250,242,20,99,258,286,385,28,158,56,384,385,286,157,56,158,342,446,353,113,124,226,265,353,446,35,226,124,257,386,259,27,29,159,387,259,386,160,159,29,430,422,431,210,211,202,424,431,422,204,202,211,445,342,276,225,46,113,353,276,342,124,113,46,424,422,335,204,106,202,273,335,422,43,202,106,306,292,307,76,77,62,325,307,292,96,62,77,366,447,352,137,123,227,345,352,447,116,227,123,302,268,303,72,73,38,271,303,268,41,38,73,371,358,266,142,36,129,423,266,358,203,129,36,327,294,460,98,240,64,455,460,294,235,64,240,294,331,278,64,48,102,279,278,331,49,102,48,303,271,304,73,74,41,272,304,271,42,41,74,427,436,434,207,214,216,432,434,436,212,216,214,304,272,408,74,184,42,407,408,272,183,42,184,394,430,395,169,170,210,431,395,430,211,210,170,395,369,378,170,149,140,400,378,369,176,140,149,296,334,299,66,69,105,333,299,334,104,105,69,417,168,351,193,122,168,6,351,168,6,168,122,280,411,352,50,123,187,376,352,411,147,187,123,319,320,325,89,96,90,307,325,320,77,90,96,285,295,336,55,107,65,296,336,295,66,65,107,404,320,403,180,179,90,319,403,320,89,90,179,330,348,329,101,100,119,349,329,348,120,119,100,334,293,333,105,104,63,298,333,293,68,63,104,323,454,366,93,137,234,447,366,454,227,234,137,16,315,15,16,15,85,316,15,315,86,85,15,429,279,358,209,129,49,331,358,279,102,49,129,15,316,14,15,14,86,317,14,316,87,86,14,8,285,9,8,9,55,336,9,285,107,55,9,329,349,277,100,47,120,350,277,349,121,120,47,252,253,380,22,153,23,374,380,253,145,23,153,402,403,318,178,88,179,319,318,403,89,179,88,351,6,419,122,196,6,197,419,6,197,6,196,324,318,325,95,96,88,319,325,318,89,88,96,397,367,365,172,136,138,364,365,367,135,138,136,288,435,397,58,172,215,367,397,435,138,215,172,438,439,344,218,115,219,278,344,439,48,219,115,271,311,272,41,42,81,310,272,311,80,81,42,5,281,195,5,195,51,248,195,281,3,51,195,273,287,375,43,146,57,291,375,287,61,57,146,396,428,175,171,175,208,199,175,428,199,208,175,268,312,271,38,41,82,311,271,312,81,82,41,444,445,283,224,53,225,276,283,445,46,225,53,254,339,373,24,144,110,390,373,339,163,110,144,295,282,296,65,66,52,334,296,282,105,52,66,346,448,347,117,118,228,449,347,448,229,228,118,454,356,447,234,227,127,264,447,356,34,127,227,336,296,337,107,108,66,299,337,296,69,66,108,151,337,10,151,10,108,338,10,337,109,108,10,278,439,294,48,64,219,455,294,439,235,219,64,407,415,292,183,62,191,308,292,415,78,191,62,358,371,429,129,209,142,355,429,371,126,142,209,345,372,340,116,111,143,265,340,372,35,143,111,388,390,466,161,246,163,249,466,390,7,163,246,352,346,280,123,50,117,347,280,346,118,117,50,295,442,282,65,52,222,443,282,442,223,222,52,19,94,354,19,125,94,370,354,94,141,94,125,295,285,442,65,222,55,441,442,285,221,55,222,419,197,248,196,3,197,195,248,197,195,197,3,359,263,255,130,25,33,249,255,263,7,33,25,275,274,440,45,220,44,457,440,274,237,44,220,300,383,301,70,71,156,368,301,383,139,156,71,417,351,465,193,245,122,412,465,351,188,122,245,466,263,467,246,247,33,359,467,263,130,33,247,389,251,368,162,139,21,301,368,251,71,21,139,374,386,380,145,153,159,385,380,386,158,159,153,379,394,378,150,149,169,395,378,394,170,169,149,351,419,412,122,188,196,399,412,419,174,196,188,426,322,436,206,216,92,410,436,322,186,92,216,387,373,388,160,161,144,390,388,373,163,144,161,393,326,164,167,164,97,2,164,326,2,97,164,354,370,461,125,241,141,462,461,370,242,141,241,0,267,164,0,164,37,393,164,267,167,37,164,11,12,302,11,72,12,268,302,12,38,12,72,386,374,387,159,160,145,373,387,374,144,145,160,12,13,268,12,38,13,312,268,13,82,13,38,293,300,298,63,68,70,301,298,300,71,70,68,340,265,261,111,31,35,446,261,265,226,35,31,380,385,381,153,154,158,384,381,385,157,158,154,280,330,425,50,205,101,266,425,330,36,101,205,423,391,426,203,206,165,322,426,391,92,165,206,429,355,420,209,198,126,437,420,355,217,126,198,391,327,393,165,167,98,326,393,327,97,98,167,457,438,440,237,220,218,344,440,438,115,218,220,382,362,341,155,112,133,463,341,362,243,133,112,457,461,459,237,239,241,458,459,461,238,241,239,434,430,364,214,135,210,394,364,430,169,210,135,414,463,398,190,173,243,362,398,463,133,243,173,262,428,369,32,140,208,396,369,428,171,208,140,457,274,461,237,241,44,354,461,274,125,44,241,316,403,317,86,87,179,402,317,403,178,179,87,315,404,316,85,86,180,403,316,404,179,180,86,314,405,315,84,85,181,404,315,405,180,181,85,313,406,314,83,84,182,405,314,406,181,182,84,418,406,421,194,201,182,313,421,406,83,182,201,366,401,323,137,93,177,361,323,401,132,177,93,408,407,306,184,76,183,292,306,407,62,183,76,408,306,409,184,185,76,291,409,306,61,76,185,410,409,287,186,57,185,291,287,409,61,185,57,436,410,432,216,212,186,287,432,410,57,186,212,434,416,427,214,207,192,411,427,416,187,192,207,264,368,372,34,143,139,383,372,368,156,139,143,457,459,438,237,218,239,309,438,459,79,239,218,352,376,366,123,137,147,401,366,376,177,147,137,4,1,275,4,45,1,274,275,1,44,1,45,428,262,421,208,201,32,418,421,262,194,32,201,327,358,294,98,64,129,331,294,358,102,129,64,367,435,416,138,192,215,433,416,435,213,215,192,455,439,289,235,59,219,392,289,439,166,219,59,328,462,326,99,97,242,370,326,462,141,242,97,326,370,2,97,2,141,94,2,370,94,141,2,460,455,305,240,75,235,289,305,455,59,235,75,448,339,449,228,229,110,254,449,339,24,110,229,261,446,255,31,25,226,359,255,446,130,226,25,449,254,450,229,230,24,253,450,254,23,24,230,450,253,451,230,231,23,252,451,253,22,23,231,451,252,452,231,232,22,256,452,252,26,22,232,256,341,452,26,232,112,453,452,341,233,112,232,413,464,414,189,190,244,463,414,464,243,244,190,441,413,286,221,56,189,414,286,413,190,189,56,441,286,442,221,222,56,258,442,286,28,56,222,442,258,443,222,223,28,257,443,258,27,28,223,444,443,259,224,29,223,257,259,443,27,223,29,259,260,444,29,224,30,445,444,260,225,30,224,260,467,445,30,225,247,342,445,467,113,247,225,250,309,458,20,238,79,459,458,309,239,79,238,290,305,392,60,166,75,289,392,305,59,75,166,460,305,328,240,99,75,290,328,305,60,75,99,376,433,401,147,177,213,435,401,433,215,213,177,250,290,309,20,79,60,392,309,290,166,60,79,411,416,376,187,147,192,433,376,416,213,192,147,341,463,453,112,233,243,464,453,463,244,243,233,453,464,357,233,128,244,465,357,464,245,244,128,412,343,465,188,245,114,357,465,343,128,114,245,437,343,399,217,174,114,412,399,343,188,114,174,363,440,360,134,131,220,344,360,440,115,220,131,456,420,399,236,174,198,437,399,420,217,198,174,456,363,420,236,198,134,360,420,363,131,134,198,361,401,288,132,58,177,435,288,401,215,177,58,353,265,383,124,156,35,372,383,265,143,35,156,255,249,339,25,110,7,390,339,249,163,7,110,261,255,448,31,228,25,339,448,255,110,25,228,14,317,13,14,13,87,312,13,317,82,87,13,317,402,312,87,82,178,311,312,402,81,178,82,402,318,311,178,81,88,310,311,318,80,88,81,318,324,310,88,80,95,415,310,324,191,95,80";
+    // ------------------------------------------------ Aurora's realistic face (3.2)
+    // A lit, skin-shaded bust built at load time from the MediaPipe canonical face (468 points, real human proportions):
+    // eye and mouth openings are cut, the shape is softened toward a young woman's (narrower jaw, fuller lips, larger eyes,
+    // arched brows), then smoothed with two levels of Loop subdivision. Eyelids close on a blink, the jaw rotates on its
+    // hinge while she speaks, the upper lip lifts, the mouth corners smile. Eyes are real eyeballs with an azure iris and
+    // a corneal highlight that look around; teeth and a dark mouth inside show when she talks. Hair, neck, shoulders and
+    // a dark top complete the bust. All lighting is computed here (key, fill, rim, soft subsurface, specular).
+    const RF = (() => {
+      const CM = 0.132, OY = 0.62; // centimetres to scene units, vertical offset of the face centre
+      const IDX = {
+        lipsOuter: [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185],
+        lipsInner: [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191],
+        upperInner: [191, 80, 81, 82, 13, 312, 311, 310, 415], lowerInner: [95, 88, 178, 87, 14, 317, 402, 318, 324],
+        upperOuter: [185, 40, 39, 37, 0, 267, 269, 270, 409], lowerOuter: [146, 91, 181, 84, 17, 314, 405, 321, 375],
+        eyeR: [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246],
+        eyeL: [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466],
+        browR: [[46, 53, 52, 65, 55], [70, 63, 105, 66, 107]], browL: [[276, 283, 282, 295, 285], [300, 293, 334, 296, 336]],
+      };
+      const sm = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+      const g2 = (dx, dy, r) => Math.exp(-(dx * dx + dy * dy) / (r * r));
+      // ---- base mesh
+      const base = () => {
+        const v = MP_V.split(",").map(Number), f = MP_F.split(",").map(Number); const P = [], F = [];
+        for (let i = 0; i < v.length; i += 3) P.push([v[i], v[i + 1], v[i + 2]]);
+        const cut = [new Set(IDX.eyeR), new Set(IDX.eyeL), new Set(IDX.lipsInner)];
+        for (let i = 0; i < f.length; i += 3) { const t = [f[i], f[i + 1], f[i + 2]]; if (cut.some((s) => t.every((k) => s.has(k)))) continue; F.push(t); }
+        return { P, F };
+      };
+      // ---- make her: softer, younger, feminine proportions; close the mouth at rest
+      const shape = (P) => {
+        const yU = P[13][1], yL = P[14][1], gap = yU - yL;
+        const lowerIn = new Set(IDX.lowerInner), lowerOut = new Set(IDX.lowerOuter), upperIn = new Set(IDX.upperInner), upperOut = new Set(IDX.upperOuter);
+        const eyeC = [IDX.eyeR, IDX.eyeL].map((e) => { const c = [0, 0, 0]; e.forEach((k) => { c[0] += P[k][0] / e.length; c[1] += P[k][1] / e.length; c[2] += P[k][2] / e.length; }); return c; });
+        P.forEach((p, i) => {
+          const [x, y] = p; const ax = Math.abs(x);
+          if (y < -2.5) p[0] *= 1 - 0.13 * sm(-2.5, -9, y);                                   // narrower jaw and chin
+          if (y < -7.5) p[2] += 0.25 * sm(-7.5, -9.4, y) * (1 - sm(1, 4, ax));                // a little more chin
+          { const w = g2(x, y + 0.5, 2.4) * sm(4.0, 6.0, p[2]); p[0] *= 1 - 0.2 * w; p[2] -= 0.55 * w; p[1] += 0.12 * w; } // smaller, finer nose
+          { const w = g2(x, y + 4.4, 2.0) * sm(3.2, 4.6, p[2]); p[2] += 0.22 * w; p[0] *= 1 + 0.03 * w; } // fuller lips
+          if (upperOut.has(i)) p[1] += 0.08; if (lowerOut.has(i)) p[1] -= 0.1;
+          if (lowerIn.has(i)) p[1] += gap * 0.92; else if (lowerOut.has(i)) p[1] += gap * 0.55;  // lips closed at rest
+          else if (y < yL && ax < 3) p[1] += gap * 0.3 * g2(x, y - yL, 1.5);
+          if (upperIn.has(i)) p[1] -= gap * 0.05;
+          eyeC.forEach((c) => { const w = g2(x - c[0], (y - c[1]) * 1.3, 1.5); p[1] = c[1] + (p[1] - c[1]) * (1 + 0.14 * w); p[0] = c[0] + (p[0] - c[0]) * (1 + 0.04 * w); }); // bigger eyes
+          if (y > 3.4 && y < 6 && ax > 1.5) p[1] += 0.25 * g2(0, y - 4.6, 1.0) * sm(1.5, 5, ax);                   // arched brows
+          { const w = g2(ax - 4.3, y - 0.2, 1.9); p[2] += 0.25 * w; }                                              // high cheekbones
+          if (p[1] < -1) p[1] = -1 + (p[1] + 1) * 0.95;                                                             // a shorter lower face
+          if (p[1] > 5.2) { const t = (p[1] - 5.2) * 1.6; p[1] = 5.2 + t; p[2] -= 0.07 * t * t; }                  // a real forehead, curving back to the hairline
+        });
+        return eyeC;
+      };
+      // ---- per-vertex animation weights on the base mesh (carried through subdivision)
+      const weights = (P) => {
+        const n = P.length, jaw = new Float32Array(n), lip = new Float32Array(n), blink = new Float32Array(n), smile = new Float32Array(n);
+        const lowerIn = new Set(IDX.lowerInner), lowerOut = new Set(IDX.lowerOuter), upperIn = new Set(IDX.upperInner), upperOut = new Set(IDX.upperOuter);
+        const yC = (P[61][1] + P[291][1]) / 2;
+        P.forEach(([x, y], i) => { const ax = Math.abs(x);
+          if (upperIn.has(i) || upperOut.has(i)) jaw[i] = 0; else if (lowerIn.has(i) || lowerOut.has(i)) jaw[i] = 1;
+          else jaw[i] = sm(yC + 0.1, yC - 0.9, y) * (1 - 0.85 * sm(4.6, 7.4, ax));
+          lip[i] = upperIn.has(i) ? 1 : upperOut.has(i) ? 0.45 : 0;
+          smile[i] = Math.max(g2(x - P[61][0], y - P[61][1], 1.3), g2(x - P[291][0], y - P[291][1], 1.3)); });
+        [IDX.eyeR, IDX.eyeL].forEach((e) => {
+          const lower = e.slice(0, 9), upper = [e[0], ...e.slice(9).reverse(), e[8]]; // both polylines run corner to corner
+          const at = (poly, x) => { const pts = poly.map((k) => P[k]).sort((a, b) => a[0] - b[0]); if (x <= pts[0][0]) return pts[0][1]; for (let j = 1; j < pts.length; j++) if (x <= pts[j][0]) { const t = (x - pts[j - 1][0]) / (pts[j][0] - pts[j - 1][0]); return pts[j - 1][1] + t * (pts[j][1] - pts[j - 1][1]); } return pts[pts.length - 1][1]; };
+          const xs = e.map((k) => P[k][0]), x0 = Math.min(...xs), x1 = Math.max(...xs); const upSet = new Set(e.slice(9));
+          P.forEach(([x, y, z], i) => { if (x < x0 - 0.2 || x > x1 + 0.2 || z < 2) return; const yu = at(upper, x), yl = at(lower, x), gap = Math.max(0, yu - yl); const edge = sm(x0 - 0.2, x0 + 0.5, x) * sm(x1 + 0.2, x1 - 0.5, x);
+            if (upSet.has(i)) blink[i] = gap; else if (y >= yu - 0.01 && y < yu + 1.0) blink[i] = Math.max(blink[i], gap * (1 - (y - yu) / 1.0) * edge * 0.9); });
+        });
+        return [jaw, lip, blink, smile];
+      };
+      // ---- Loop subdivision (positions with the Loop rules, attributes averaged)
+      const subdivide = (P, F, A) => {
+        const n = P.length, key = (a, b) => (a < b ? a * 100000 + b : b * 100000 + a), opp = new Map();
+        F.forEach(([a, b, c]) => { [[a, b, c], [b, c, a], [c, a, b]].forEach(([u, v, w]) => { const k = key(u, v); if (!opp.has(k)) opp.set(k, []); opp.get(k).push(w); }); });
+        const nb = Array.from({ length: n }, () => new Set()), bn = Array.from({ length: n }, () => []);
+        opp.forEach((o, k) => { const a = Math.floor(k / 100000), b = k % 100000; nb[a].add(b); nb[b].add(a); if (o.length === 1) { bn[a].push(b); bn[b].push(a); } });
+        const out = P.map((p, i) => {
+          if (bn[i].length === 2) { const [a, b] = bn[i]; return p.map((x, d) => 0.75 * x + 0.125 * (P[a][d] + P[b][d])); }
+          if (bn[i].length) return p.slice();
+          const m = nb[i].size; if (!m) return p.slice(); const beta = m === 3 ? 3 / 16 : 3 / (8 * m); const s = [0, 0, 0]; nb[i].forEach((j) => { s[0] += P[j][0]; s[1] += P[j][1]; s[2] += P[j][2]; });
+          return p.map((x, d) => (1 - m * beta) * x + beta * s[d]);
+        });
+        const outA = A.map((a) => Array.from(a)); const eIdx = new Map();
+        opp.forEach((o, k) => { const a = Math.floor(k / 100000), b = k % 100000;
+          const p = o.length === 2 ? [0, 1, 2].map((d) => 0.375 * (P[a][d] + P[b][d]) + 0.125 * (P[o[0]][d] + P[o[1]][d])) : [0, 1, 2].map((d) => 0.5 * (P[a][d] + P[b][d]));
+          eIdx.set(k, out.length); out.push(p); outA.forEach((arr, ai) => arr.push((A[ai][a] + A[ai][b]) / 2)); });
+        const outF = []; F.forEach(([a, b, c]) => { const ab = eIdx.get(key(a, b)), bc = eIdx.get(key(b, c)), ca = eIdx.get(key(c, a)); outF.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); });
+        return { P: out, F: outF, A: outA };
+      };
+      // ---- shading
+      const LIGHT = `uniform vec3 uKeyDir; uniform vec3 uFillDir; uniform vec3 uRimDir; uniform vec3 uRimCol; uniform float uScan; uniform float uTime;
+        vec3 lightIt(vec3 albedo, vec3 N, vec3 V, float rough, float specK, float wrap, float sss, float ao) {
+          vec3 L1 = normalize(uKeyDir), L2 = normalize(uFillDir), L3 = normalize(uRimDir);
+          float d1 = max((dot(N, L1) + wrap) / (1.0 + wrap), 0.0), d2 = max((dot(N, L2) + wrap) / (1.0 + wrap), 0.0);
+          vec3 col = albedo * (vec3(1.0, 0.95, 0.88) * d1 * 0.92 + vec3(0.9, 0.82, 0.8) * d2 * 0.3 + vec3(0.19, 0.15, 0.14)) * mix(0.55, 1.0, ao);
+          col += albedo * vec3(0.55, 0.12, 0.06) * sss * smoothstep(0.0, 0.5, d1) * (1.0 - smoothstep(0.5, 1.0, d1));
+          vec3 H = normalize(L1 + V); float nv = max(dot(N, V), 0.0); float fres = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+          col += vec3(1.0, 0.97, 0.93) * pow(max(dot(N, H), 0.0), rough) * specK * (0.35 + fres) * ao;
+          col += uRimCol * pow(1.0 - nv, 3.0) * max(dot(N, L3) * 0.5 + 0.6, 0.0) * 0.55;
+          return col; }
+        vec3 tone(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }`;
+      const SKIN_VS = `uniform float uOpen; uniform float uBlink; uniform float uSmile; uniform vec3 uHinge;
+        attribute float aJaw; attribute float aLift; attribute float aBlink; attribute float aSmile; attribute vec4 aTint; attribute float aAO; attribute vec2 aTint2;
+        varying vec3 vN; varying vec3 vW; varying vec4 vTint; varying float vAO; varying float vY; varying vec2 vT2;
+        void main(){ vec3 p = position; vec3 n = normal;
+          p.y -= aBlink * uBlink; p.y += aLift * uOpen * ${(0.1 * CM).toFixed(4)};
+          p += vec3(sign(p.x) * 0.06, 0.16, -0.04) * ${CM.toFixed(3)} * aSmile * uSmile;
+          float ang = uOpen * 0.16 * aJaw; float c = cos(ang), s = sin(ang); vec3 q = p - uHinge;
+          p = uHinge + vec3(q.x, c * q.y - s * q.z, s * q.y + c * q.z); n = vec3(n.x, c * n.y - s * n.z, s * n.y + c * n.z);
+          vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * n); vTint = aTint; vAO = aAO; vY = position.y; vT2 = aTint2;
+          gl_Position = projectionMatrix * viewMatrix * w; }`;
+      const SKIN_FS = LIGHT + `uniform vec3 uAcc; varying vec3 vN; varying vec3 vW; varying vec4 vTint; varying float vAO; varying float vY; varying vec2 vT2;
+        void main(){ vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW); if (dot(N, V) < 0.0) N = -N;
+          vec3 alb = vec3(0.86, 0.66, 0.57);
+          alb = mix(alb, vec3(0.95, 0.66, 0.64), vTint.w * 0.4);   // blush
+          alb = mix(alb, vec3(0.7, 0.3, 0.34), vTint.x * 0.9);   // lips
+          alb = mix(alb, vec3(0.22, 0.15, 0.12), vTint.y * 0.9);   // brows
+          alb = mix(alb, vec3(0.06, 0.05, 0.06), vTint.z * 0.95);  // lashes and liner
+          float gr = fract(sin(dot(floor(vW * 900.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          alb *= 0.97 + 0.05 * gr; alb *= 1.0 - 0.55 * vT2.x;
+          float spec = mix(0.16, 0.5, vTint.x) * (0.8 + 0.4 * gr);
+          vec3 col = lightIt(alb, N, V, mix(32.0, 70.0, vTint.x), spec, 0.32, 1.0, vAO);
+          float band = uScan > -9.0 ? smoothstep(0.12, 0.0, abs(vY - uScan)) : 0.0; col += uAcc * band * 0.55;
+                    gl_FragColor = vec4(tone(col * 1.1), 1.0); }`;
+      const PLAIN_VS = `attribute vec3 aT; varying vec3 vN; varying vec3 vW; varying vec3 vT; varying vec2 vUv2; varying float vY;
+        void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vT = normalize(mat3(modelMatrix) * aT); vUv2 = uv; vY = position.y; gl_Position = projectionMatrix * viewMatrix * w; }`;
+      const HAIR_FS = LIGHT + `varying vec3 vN; varying vec3 vW; varying vec3 vT; varying vec2 vUv2; varying float vY; uniform float uFadeY;
+        float h1(float n){ return fract(sin(n) * 43758.5453); }
+        void main(){ vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW); if (dot(N, V) < 0.0) N = -N; vec3 T = normalize(vT);
+          float u = vUv2.x * 900.0; float strand = 0.55 + 0.45 * sin(u + sin(vUv2.y * 7.0 + h1(floor(u / 6.0)) * 6.0) * 2.0) * h1(floor(u / 3.0) + 0.5);
+          vec3 alb = vec3(0.17, 0.11, 0.08) * (0.65 + 0.55 * strand);
+          vec3 L1 = normalize(uKeyDir); vec3 H = normalize(L1 + V); float th = dot(T, H); float kk = pow(sqrt(max(1.0 - th * th, 0.0)), 70.0);
+          vec3 col = lightIt(alb, N, V, 8.0, 0.0, 0.3, 0.0, 1.0) * vec3(1.0) - uRimCol * pow(1.0 - abs(dot(N, V)), 3.0) * 0.3 + vec3(0.55, 0.42, 0.32) * kk * 0.35 * strand;
+          float hth = -3.14159 + vUv2.x * 6.28318; float yy = 12.4 - vUv2.y * 33.5;
+          float ah = abs(hth); float mt = 8.25 - 2.6 * pow(min(ah, 1.2), 2.2); mt = mt > 5.2 ? 5.2 + (mt - 5.2) * 1.6 : mt; float hl = mt - 0.5 + 0.12 * sin(hth * 31.0);
+          float faceWin = smoothstep(1.16, 1.02, ah) * smoothstep(hl + 0.15, hl - 0.6, yy);
+          float a = smoothstep(uFadeY - 0.15, uFadeY + 0.7, vY) * (1.0 - faceWin) * mix(1.0, strand, smoothstep(0.0, 0.6, faceWin) * 1.4);
+          if (a < 0.04) discard;
+          gl_FragColor = vec4(tone(col * 1.15), a); }`;
+      const BODY_FS = LIGHT + `varying vec3 vN; varying vec3 vW; varying vec3 vT; varying vec2 vUv2; varying float vY; uniform float uNeckline; uniform vec3 uAcc; uniform float uFadeY;
+        void main(){ vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW); if (dot(N, V) < 0.0) N = -N;
+          float x = vW.x; float neck = uNeckline - 0.22 * (1.0 - min(1.0, abs(x) / 1.9));
+          float cloth = smoothstep(neck + 0.02, neck - 0.02, vY);
+          vec3 alb = mix(vec3(0.86, 0.66, 0.57), vec3(0.07, 0.075, 0.085), cloth);
+          vec3 col = lightIt(alb, N, V, mix(30.0, 14.0, cloth), mix(0.14, 0.08, cloth), 0.32, 1.0 - cloth, mix(0.85, 1.0, cloth));
+          col += uAcc * smoothstep(0.012, 0.0, abs(vY - neck + 0.03)) * 0.9 * cloth;
+          float a = smoothstep(uFadeY - 0.15, uFadeY + 0.85, vY);
+          gl_FragColor = vec4(tone(col * 1.1), a); }`;
+      const EYE_FS = `uniform vec3 uKeyDir; uniform vec3 uIris; uniform float uPupil; varying vec3 vN; varying vec3 vW; varying vec3 vL;
+        void main(){ vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW); if (dot(N, V) < 0.0) N = -N; vec3 Ln = normalize(vL);
+          float c = Ln.z; float r = c > 0.0 ? sqrt(max(0.0, 1.0 - c * c)) : 1.0; float ang = atan(Ln.y, Ln.x);
+          vec3 sclera = vec3(0.93, 0.92, 0.9) * (0.75 + 0.25 * c);
+          float irisR = 0.5, pupR = uPupil;
+          float fib = 0.75 + 0.25 * sin(ang * 46.0 + r * 30.0) * sin(ang * 17.0);
+          vec3 iris = mix(uIris * 1.25, uIris * 0.45, smoothstep(pupR, irisR, r)) * fib;
+          iris = mix(iris, vec3(0.03, 0.06, 0.12), smoothstep(irisR - 0.07, irisR, r));
+          vec3 col = mix(iris, sclera, smoothstep(irisR - 0.01, irisR + 0.02, r));
+          col = mix(vec3(0.01), col, smoothstep(pupR - 0.02, pupR + 0.01, r));
+          float d = max(dot(N, normalize(uKeyDir)), 0.0); col *= 0.45 + 0.6 * d;
+          vec3 H = normalize(normalize(uKeyDir) + V); col += vec3(1.0) * pow(max(dot(N, H), 0.0), 220.0) * 1.4;
+          col += vec3(0.6, 0.75, 1.0) * pow(max(dot(N, normalize(vec3(0.6, 0.3, 1.0))), 0.0), 400.0) * 0.6;
+          gl_FragColor = vec4(col, 1.0); }`;
+      const EYE_VS = `varying vec3 vN; varying vec3 vW; varying vec3 vL; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vL = normalize(position); gl_Position = projectionMatrix * viewMatrix * w; }`;
+      // ---- build
+      const build = (T3, phone, accHex) => {
+        const shared = { uKeyDir: { value: new T3.Vector3(-0.55, 0.55, 0.75) }, uFillDir: { value: new T3.Vector3(0.75, 0.05, 0.55) }, uRimDir: { value: new T3.Vector3(0.1, 0.4, -0.9) }, uRimCol: { value: new T3.Color(0x7fc8ff) }, uScan: { value: -10 }, uTime: { value: 0 } };
+        const g = new T3.Group();
+        // face
+        const { P, F } = base(); const eyeC = shape(P); let mesh = { P, F, A: weights(P) };
+        for (let l = 0; l < (phone ? 1 : 2); l++) mesh = subdivide(mesh.P, mesh.F, mesh.A);
+        const n = mesh.P.length, pos = new Float32Array(n * 3), tint = new Float32Array(n * 4), tint2 = new Float32Array(n * 2), ao = new Float32Array(n);
+        const innerLips = IDX.lipsInner.map((k) => P[k]);
+        const lipsPoly = IDX.lipsOuter.map((k) => P[k]); const inPoly = (x, y, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+        const segD = (p, a, b) => { const abx = b[0] - a[0], aby = b[1] - a[1]; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * abx + (p[1] - a[1]) * aby) / (abx * abx + aby * aby || 1))); return Math.hypot(p[0] - a[0] - t * abx, p[1] - a[1] - t * aby); };
+        const polyD = (p, pts) => { let d = 1e9; for (let i = 1; i < pts.length; i++) d = Math.min(d, segD(p, pts[i - 1], pts[i])); return d; };
+        const browLines = [IDX.browR, IDX.browL].map(([a, b]) => a.map((k, i) => [(P[k][0] + P[b[i]][0]) / 2, (P[k][1] + P[b[i]][1]) / 2 + 0.05]));
+        const lidLines = [IDX.eyeR, IDX.eyeL].map((e) => [e[0], ...e.slice(9).reverse(), e[8]].map((k) => P[k]));
+        mesh.P.forEach((p, i) => {
+          pos[i * 3] = p[0] * CM; pos[i * 3 + 1] = p[1] * CM + OY; pos[i * 3 + 2] = p[2] * CM;
+          const front = p[2] > 2.5; let lip = 0, brow = 0, lash = 0;
+          if (front && p[1] < -2.8 && p[1] > -6.2) { const d = polyD(p, [...lipsPoly, lipsPoly[0]]); lip = inPoly(p[0], p[1], lipsPoly) ? sm(0, 0.2, d) * 0.5 + 0.5 : sm(0.18, 0, d) * 0.5; }
+          if (front) browLines.forEach((bl) => { const d = polyD(p, bl); const along = sm(Math.min(bl[0][0], bl[4][0]) - 0.2, Math.min(bl[0][0], bl[4][0]) + 0.6, p[0]) * sm(Math.max(bl[0][0], bl[4][0]) + 0.2, Math.max(bl[0][0], bl[4][0]) - 0.6, p[0]); brow = Math.max(brow, sm(0.34, 0.08, d) * along); });
+          if (front) lidLines.forEach((ll) => { const d = polyD(p, ll); const yl = ll.reduce((m, q) => (Math.abs(q[0] - p[0]) < Math.abs(m[0] - p[0]) ? q : m), ll[0])[1]; if (p[1] >= yl - 0.05) lash = Math.max(lash, sm(0.27, 0.03, d)); else lash = Math.max(lash, sm(0.08, 0.0, d) * 0.5); });
+          const blush = Math.max(g2(p[0] + 4.1, p[1] + 1.3, 1.9), g2(p[0] - 4.1, p[1] + 1.3, 1.9)) * (front ? 1 : 0);
+          tint.set([lip, brow, lash, blush], i * 4);
+          if (front && p[1] < -3 && p[1] > -5.6) tint2[i * 2] = sm(0.16, 0.0, polyD(p, [...innerLips, innerLips[0]]));
+        });
+        const geo = new T3.BufferGeometry(); geo.setAttribute("position", new T3.BufferAttribute(pos, 3)); geo.setIndex(mesh.F.flat()); geo.computeVertexNormals();
+        // ambient occlusion from concavity: how far a vertex sits below the average of its neighbours, along the normal
+        { const nrm = geo.attributes.normal.array, acc = new Float32Array(n * 3), cnt = new Float32Array(n);
+          mesh.F.forEach((t) => t.forEach((a) => t.forEach((b) => { if (a !== b) { acc[a * 3] += pos[b * 3]; acc[a * 3 + 1] += pos[b * 3 + 1]; acc[a * 3 + 2] += pos[b * 3 + 2]; cnt[a]++; } })));
+          for (let i = 0; i < n; i++) { if (!cnt[i]) { ao[i] = 1; continue; } const dx = acc[i * 3] / cnt[i] - pos[i * 3], dy = acc[i * 3 + 1] / cnt[i] - pos[i * 3 + 1], dz = acc[i * 3 + 2] / cnt[i] - pos[i * 3 + 2]; const conc = (dx * nrm[i * 3] + dy * nrm[i * 3 + 1] + dz * nrm[i * 3 + 2]) / CM; ao[i] = 1 - Math.min(0.55, Math.max(0, conc) * (phone ? 6 : 14)); } }
+        [["aJaw", 0], ["aLift", 1], ["aBlink", 2], ["aSmile", 3]].forEach(([name, k]) => geo.setAttribute(name, new T3.BufferAttribute(Float32Array.from(mesh.A[k].map((v) => (name === "aBlink" ? v * CM : v))), 1)));
+        geo.setAttribute("aTint", new T3.BufferAttribute(tint, 4)); geo.setAttribute("aTint2", new T3.BufferAttribute(tint2, 2)); geo.setAttribute("aAO", new T3.BufferAttribute(ao, 1));
+        const hinge = new T3.Vector3(0, -0.6 * CM + OY, -3.2 * CM);
+        const skinU = { ...shared, uOpen: { value: 0 }, uBlink: { value: 0 }, uSmile: { value: 0.25 }, uHinge: { value: hinge }, uAcc: { value: new T3.Color(accHex) } };
+        const skin = new T3.Mesh(geo, new T3.ShaderMaterial({ uniforms: skinU, vertexShader: SKIN_VS, fragmentShader: SKIN_FS, side: T3.DoubleSide }));
+        g.add(skin);
+        // eyes: real eyeballs behind the lids
+        const eyeR = 1.2, eyes = [];
+        eyeC.forEach((c) => { const m = new T3.Mesh(new T3.SphereGeometry(eyeR * CM, 40, 28), new T3.ShaderMaterial({ uniforms: { uKeyDir: shared.uKeyDir, uIris: { value: new T3.Color(0x3fa9ff) }, uPupil: { value: 0.2 } }, vertexShader: EYE_VS, fragmentShader: EYE_FS }));
+          const holder = new T3.Group(); holder.position.set(c[0] * CM, c[1] * CM + OY, (c[2] - eyeR + 0.28) * CM); holder.add(m); g.add(holder); eyes.push({ holder, m }); });
+        // mouth: a dark inside and two rows of teeth (the lower row moves with the jaw)
+        const yMouth = (P[13][1] + P[14][1]) / 2, zMouth = P[13][2];
+        const inside = new T3.Mesh(new T3.SphereGeometry(1, 24, 16), new T3.MeshBasicMaterial({ color: 0x1a0708 })); inside.scale.set(2.2 * CM, 1.3 * CM, 1.4 * CM); inside.position.set(0, yMouth * CM + OY - 0.4 * CM, (zMouth - 1.7) * CM); g.add(inside);
+        const teethMat = new T3.ShaderMaterial({ uniforms: shared, vertexShader: PLAIN_VS.replace("attribute vec3 aT;", "vec3 aT = vec3(0.0, 1.0, 0.0);"), fragmentShader: LIGHT + `varying vec3 vN; varying vec3 vW; void main(){ vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW); if (dot(N, V) < 0.0) N = -N; gl_FragColor = vec4(lightIt(vec3(0.9, 0.88, 0.82), N, V, 60.0, 0.4, 0.4, 0.0, 0.85), 1.0); }` });
+        const teethRow = (h) => { const gg = new T3.CylinderGeometry(1.75 * CM, 1.75 * CM, h * CM, 32, 1, true, -Math.PI * 0.42, Math.PI * 0.84); const tm = new T3.Mesh(gg, teethMat); tm.scale.z = 1.25; return tm; };
+        const upperT = teethRow(0.5); upperT.position.set(0, (yMouth + 0.2) * CM + OY, (zMouth - 2.65) * CM); g.add(upperT);
+        const jawG = new T3.Group(); jawG.position.copy(hinge); g.add(jawG); const lowerT = teethRow(0.42); lowerT.position.set(0, (yMouth - 0.3) * CM + OY - hinge.y, (zMouth - 2.75) * CM - hinge.z); jawG.add(lowerT);
+        // hair: a cap over the skull with a parting, falling as long hair to the shoulders
+        const hairGeo = (() => {
+          const C = [0, 2.0, -2.9], R = [8.7, 10.5, 10.2], cols = phone ? 90 : 160, rows = phone ? 56 : 96; const vp = [], vt = [], uv = [], idx = [];
+          let vi = 0; const grid = [];
+          for (let r = 0; r <= rows; r++) { const row = []; const tv = r / rows; const yy = 12.4 - tv * 33.5; // from above the head to below the shoulders
+            for (let c = 0; c <= cols; c++) { const th = -Math.PI + (c / cols) * Math.PI * 2; // 0 = front
+              const yn = Math.max(-1, Math.min(1, (yy - C[1]) / R[1])); let rad = Math.sqrt(Math.max(0, 1 - yn * yn));
+              if (yy < C[1]) rad = Math.max(rad, 0.94 - 0.06 * sm(C[1], C[1] - 8, yy)); // below the equator the hair keeps falling instead of closing
+              let x = Math.sin(th) * R[0] * rad, z = C[2] + Math.cos(th) * R[2] * rad;
+              const below = sm(-6, -16, yy); x *= 1 + 0.42 * below * Math.abs(Math.sin(th)); z += -2.2 * below * (Math.cos(th) > 0 ? 0.3 : 1); // drapes over the shoulders
+              if (yy > 3) { const part = Math.exp(-((th / 0.22) ** 2)) * sm(3, 10.5, yy); z -= part * 0.35; } // centre parting
+              const ah = Math.abs(th); let mt = 8.25 - 2.6 * Math.pow(Math.min(ah, 1.2), 2.2); if (mt > 5.2) mt = 5.2 + (mt - 5.2) * 1.6; const hl = mt - 0.5; const isFace = ah < 0.98 && yy < hl - 1.4; // well inside the face window: no geometry at all
+              if (ah < 1.2 && yy < 12) z -= 0.45 * sm(12, 9, yy); // the hair lies close to the head at the hairline
+              row.push(isFace ? -1 : vi); if (!isFace) { vp.push(x * CM, yy * CM + OY, z * CM); uv.push(c / cols, tv); vt.push(0, -1, 0); vi++; } }
+            grid.push(row); }
+          for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = grid[r][c], b = grid[r][c + 1], d = grid[r + 1][c], e = grid[r + 1][c + 1]; if (a < 0 || b < 0 || d < 0 || e < 0) continue; idx.push(a, d, b, b, d, e); }
+          const gg = new T3.BufferGeometry(); gg.setAttribute("position", new T3.Float32BufferAttribute(vp, 3)); gg.setAttribute("uv", new T3.Float32BufferAttribute(uv, 2)); gg.setAttribute("aT", new T3.Float32BufferAttribute(vt, 3)); gg.setIndex(idx); gg.computeVertexNormals(); return gg; })();
+        const hairU = { ...shared, uFadeY: { value: -19.5 * CM + OY } };
+        const hair = new T3.Mesh(hairGeo, new T3.ShaderMaterial({ uniforms: hairU, vertexShader: PLAIN_VS, fragmentShader: HAIR_FS, side: T3.DoubleSide, transparent: true }));
+        g.add(hair);
+        // neck, shoulders and a dark top
+        const bodyGeo = (() => {
+          const rows = 40, cols = 64, vp = [], uv = [], idx = [], vt = [];
+          for (let r = 0; r <= rows; r++) { const t = r / rows, yy = -6.8 - t * 17; const sh = sm(-12.0, -17.0, yy);
+            const hw = 4.2 + sh * 12.6 + sm(-18, -23.8, yy) * 1.2, hd = 4.1 + sh * 5.6, cz = -3.0 - sh * 1.2, drop = sh * 1.6;
+            for (let c = 0; c <= cols; c++) { const a = -Math.PI + (c / cols) * Math.PI * 2; const sx = Math.sin(a), cz2 = Math.cos(a);
+              const px = Math.sign(sx) * Math.pow(Math.abs(sx), 0.75) * hw, pz = cz + Math.sign(cz2) * Math.pow(Math.abs(cz2), 0.9) * hd, py = yy - drop * Math.pow(Math.abs(sx), 3) * 1.2;
+              vp.push(px * CM, py * CM + OY, pz * CM); uv.push(c / cols, t); vt.push(0, 1, 0); } }
+          for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = r * (cols + 1) + c, b = a + 1, d = a + cols + 1, e = d + 1; idx.push(a, d, b, b, d, e); }
+          const gg = new T3.BufferGeometry(); gg.setAttribute("position", new T3.Float32BufferAttribute(vp, 3)); gg.setAttribute("uv", new T3.Float32BufferAttribute(uv, 2)); gg.setAttribute("aT", new T3.Float32BufferAttribute(vt, 3)); gg.setIndex(idx); gg.computeVertexNormals(); return gg; })();
+        const bodyU = { ...shared, uNeckline: { value: -12.8 * CM + OY }, uAcc: skinU.uAcc, uFadeY: { value: -21.5 * CM + OY } };
+        const body = new T3.Mesh(bodyGeo, new T3.ShaderMaterial({ uniforms: bodyU, vertexShader: PLAIN_VS, fragmentShader: BODY_FS, transparent: true }));
+        g.add(body);
+        g.userData = { skinU, shared, eyes, jawG, hinge, blinkAt: performance.now() + 2000, blink: 0, open: 0, look: { x: 0, y: 0 }, sacc: { x: 0, y: 0, at: 0 }, eyeMats: eyes.map((e) => e.m.material) };
+        return g;
+      };
+      // ---- animate
+      const frame = (g, s, lv, t, fstep, par, reduced, accHex) => {
+        const d = g.userData, U = d.skinU, now = performance.now(); const k = (x) => 1 - Math.pow(1 - x, fstep);
+        U.uAcc.value.setHex(accHex); d.shared.uTime.value = t;
+        const target = s === "speaking" && !reduced ? (0.12 + 0.88 * Math.abs(Math.sin(t * 10.5) * Math.sin(t * 3.3 + 1.1))) * (0.5 + lv * 0.9) : 0;
+        d.open += (target - d.open) * k(0.32); U.uOpen.value = Math.min(1, d.open);
+        d.jawG.rotation.x = U.uOpen.value * 0.16;
+        U.uSmile.value += ((s === "listening" ? 0.55 : s === "speaking" ? 0.35 : 0.22) - U.uSmile.value) * k(0.05);
+        d.shared.uScan.value = (s === "thinking" || s === "tool") && !reduced ? OY + Math.sin(t * (s === "tool" ? 3.2 : 1.6)) * 1.5 : -10;
+        let ry = par.x * 0.32 + Math.sin(t * 0.31) * 0.06, rx = par.y * 0.16 + Math.sin(t * 0.23) * 0.025, rz = Math.sin(t * 0.19) * 0.015;
+        if (s === "listening") { rz += 0.05; rx += Math.sin(t * 2.2) * 0.015; }
+        if (s === "thinking") { rx -= 0.08; ry += 0.1; }
+        if (reduced) { rx = 0; ry = 0; rz = 0; }
+        g.rotation.y += (ry - g.rotation.y) * k(0.07); g.rotation.x += (rx - g.rotation.x) * k(0.07); g.rotation.z += (rz - g.rotation.z) * k(0.07);
+        g.position.y = Math.sin(t * 1.1) * 0.012; // breathing
+        if (now > d.blinkAt) { d.blink = 1; d.blinkAt = now + 2400 + Math.random() * 4200; }
+        d.blink = Math.max(0, d.blink - 0.075 * fstep); U.uBlink.value = (d.blink > 0 ? Math.sin(d.blink * Math.PI) : 0) * 0.96 + (s === "thinking" ? 0.3 : 0);
+        if (now > d.sacc.at) { d.sacc = { x: (Math.random() - 0.5) * 0.14, y: (Math.random() - 0.5) * 0.08, at: now + 900 + Math.random() * 2200 }; }
+        const gx = par.x * 0.32 + d.sacc.x + (s === "thinking" ? 0.18 : 0), gy = -par.y * 0.2 + d.sacc.y + (s === "thinking" ? 0.16 : 0);
+        d.look.x += (gx - d.look.x) * k(0.25); d.look.y += (gy - d.look.y) * k(0.25);
+        d.eyes.forEach((e) => { e.holder.rotation.y = d.look.x; e.holder.rotation.x = -d.look.y; });
+        d.eyeMats.forEach((m) => { m.uniforms.uPupil.value = 0.17 + lv * 0.05 + (s === "listening" ? 0.03 : 0); });
+      };
+      return { build, frame };
+    })();
+    let realFace = null;
+    const avatarMode = () => (S.settings.avatar === "orb" ? "orb" : S.settings.avatar === "holo" ? "holo" : "real");
     const build = () => {
       scene = new T3.Scene(); scene.fog = new T3.FogExp2(0x050607, 0.035);
       camera = new T3.PerspectiveCamera(40, 1, 0.1, 200);
@@ -2321,7 +2597,9 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       glow = new T3.Sprite(new T3.SpriteMaterial({ map: glowTexture(), color: RED3, transparent: true, depthWrite: false, blending: T3.AdditiveBlending }));
       glow.scale.set(3.2, 3.2, 1); root.add(core, glow);
       const flare = new T3.Sprite(new T3.SpriteMaterial({ map: glow.material.map, color: 0xffffff, transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); flare.scale.set(1.6, 1.6, 1); root.add(flare); core.userData.flare = flare;
-      face = buildFace(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || Math.min(innerWidth, innerHeight) < 700); root.add(face);
+      const phoneish = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || Math.min(innerWidth, innerHeight) < 700;
+      face = buildFace(phoneish); root.add(face);
+      try { realFace = RF.build(T3, phoneish, RED3); root.add(realFace); } catch (e) { console.warn("realistic face unavailable", e); realFace = null; }
       // particle field
       const n = 900, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const r = 5 + Math.random() * 22, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1); pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.sin(ph) * Math.sin(th) * 0.6, r * Math.cos(ph)], i * 3); }
       const pg = new T3.BufferGeometry(); pg.setAttribute("position", new T3.BufferAttribute(pos, 3));
@@ -2458,9 +2736,13 @@ Long-term memory of past sessions: ${S.memory || "none yet"}${extPersona()}`;
       core.material.uniforms.uTime.value = t; core.material.uniforms.uLevel.value = lv; core.material.uniforms.uColor.value.setHex(acc);
       particles.scale.setScalar(1 + lv * 0.25); particles.material.size = 0.04 + lv * 0.05;
       core.scale.setScalar(pulse); glow.scale.setScalar(3.2 * pulse); core.userData.flare.scale.setScalar(1.6 * (1 + lv));
-      { const faceOn = S.settings.avatar !== "orb"; face.visible = faceOn; core.visible = !faceOn; core.userData.flare.visible = !faceOn;
+      { let mode = avatarMode(); if (mode === "real" && !realFace) mode = "holo"; const faceOn = mode !== "orb";
+        face.visible = mode === "holo"; if (realFace) realFace.visible = mode === "real"; core.visible = !faceOn; core.userData.flare.visible = !faceOn;
         root.children.forEach((g) => { if (g.userData && g.userData.ring >= 1) g.visible = !faceOn; });
-        if (faceOn) { glow.scale.setScalar(6.5 + lv * 1.5); glow.material.opacity = 0.16 + lv * 0.18; glow.position.z = -2.2; faceFrame(s, lv, t, fstep); } else { glow.material.opacity = 1; glow.position.z = 0; } }
+        if (bloom) { if (bloom.userData === undefined) bloom.userData = { strength: bloom.strength }; bloom.threshold = mode === "real" ? 0.96 : 0.28; bloom.strength = mode === "real" ? 0.35 : bloom.userData.strength; }
+        if (mode === "holo") { glow.visible = true; glow.scale.setScalar(6.5 + lv * 1.5); glow.material.opacity = 0.16 + lv * 0.18; glow.position.z = -2.2; faceFrame(s, lv, t, fstep); }
+        else if (mode === "real") { glow.visible = true; glow.scale.setScalar(7.5); glow.material.opacity = 0.1 + lv * 0.08; glow.position.z = -4; RF.frame(realFace, s, lv, t, fstep, par, reduced, accFor(s)); }
+        else { glow.visible = true; glow.material.opacity = 1; glow.position.z = 0; } }
       particles.rotation.y += 0.0006 * (speed + 0.5) * fstep; grid.position.z = (t * 0.6) % (80 / 60);
       updateReadout(); readout.visible = $("board").hidden && w > 700;
       // words fly to the core and dissolve; sentences drift up and fade
